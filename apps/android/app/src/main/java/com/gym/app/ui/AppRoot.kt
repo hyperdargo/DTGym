@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -32,6 +33,8 @@ import androidx.navigation.navArgument
 import com.gym.app.GymApplication
 import com.gym.app.playback.PlayerConnection
 import com.gym.app.ui.components.MiniPlayer
+import com.gym.app.data.Me
+import com.gym.app.ui.screens.AdminScreen
 import com.gym.app.ui.screens.CoachScreen
 import com.gym.app.ui.screens.ExerciseDetailScreen
 import com.gym.app.ui.screens.ExercisesScreen
@@ -42,6 +45,8 @@ import com.gym.app.ui.screens.ProfileScreen
 import com.gym.app.ui.screens.WorkoutsScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val ADMIN_TAB = Tab("admin", "Admin", Icons.Filled.AdminPanelSettings)
 
 private val TABS = listOf(
     Tab("home", "Home", Icons.Filled.Home),
@@ -54,11 +59,16 @@ private val TABS = listOf(
 @Composable
 fun AppRoot(app: GymApplication, player: PlayerConnection) {
     var signedIn by remember { mutableStateOf(app.api.signedIn) }
+    UpdatePrompt(app.api.serverBaseUrl) // also before sign-in, so nobody is stuck on an old build
     if (!signedIn) {
         LoginScreen(app.api) { signedIn = true }
         return
     }
     LaunchedEffect(Unit) { runCatching { player.connect() } }
+    var me by remember { mutableStateOf<Me?>(null) }
+    LaunchedEffect(Unit) { me = runCatching { app.api.me() }.getOrNull() }
+    // Members see member tabs only; staff also get the admin dashboard.
+    val tabs = if (me?.isStaff == true) TABS + ADMIN_TAB else TABS
 
     val nav = rememberNavController()
     val current = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -70,7 +80,7 @@ fun AppRoot(app: GymApplication, player: PlayerConnection) {
 
     Scaffold(
         floatingActionButton = {
-            if (current != "coach") {
+            if (current != "coach" && current != "admin") {
                 ExtendedFloatingActionButton(onClick = { go("coach") }, icon = { Icon(Icons.Filled.AutoAwesome, null) }, text = { Text("AI Coach") })
             }
         },
@@ -78,7 +88,7 @@ fun AppRoot(app: GymApplication, player: PlayerConnection) {
             Column {
                 MiniPlayer(player)
                 NavigationBar {
-                    TABS.forEach { tab ->
+                    tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = current == tab.route,
                             onClick = { go(tab.route) },
@@ -100,10 +110,14 @@ fun AppRoot(app: GymApplication, player: PlayerConnection) {
             composable("music") { MusicScreen(app, player) }
             composable("coach") { CoachScreen(app.api) }
             composable("profile") {
-                ProfileScreen(app) {
+                ProfileScreen(app, me, onMeChanged = { me = it }) {
                     app.api.signOut()
+                    me = null
                     signedIn = false
                 }
+            }
+            composable("admin") {
+                if (me?.isStaff == true) AdminScreen(app.api, onLeave = { go("home") })
             }
         }
     }

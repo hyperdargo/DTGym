@@ -68,7 +68,19 @@ internal fun JSONObject.optStringOrNull(key: String): String? = if (!has(key) ||
 
 internal inline fun <T> JSONArray.mapObjects(fn: (JSONObject) -> T): List<T> = (0 until length()).map { fn(getJSONObject(it)) }
 
+/** The signed-in account. Staff (admins and trainers) also get the admin dashboard tab. */
+data class Me(val id: String, val name: String, val email: String, val role: String) {
+    val isStaff: Boolean get() = role == "GYM_ADMIN" || role == "SUPER_ADMIN" || role == "TRAINER"
+}
+
 object Parse {
+    fun me(o: JSONObject) = Me(
+        id = o.getString("id"),
+        name = o.optString("name"),
+        email = o.optString("email"),
+        role = o.optString("role", "MEMBER"),
+    )
+
     fun track(o: JSONObject) = Track(
         id = o.getString("id"),
         title = o.getString("title"),

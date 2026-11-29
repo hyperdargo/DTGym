@@ -9,6 +9,8 @@ import com.gym.app.ui.components.LoadView
 import com.gym.app.ui.components.rememberLoad
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -20,17 +22,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gym.app.GymApplication
+import com.gym.app.data.Me
 import com.gym.app.playback.OfflineStore
 import com.gym.app.ui.components.Section
 import kotlinx.coroutines.launch
 
 @Composable
-fun ProfileScreen(app: GymApplication, onSignOut: () -> Unit) {
+fun ProfileScreen(app: GymApplication, me: Me?, onMeChanged: (Me) -> Unit, onSignOut: () -> Unit) {
     val downloads by app.offline.entries.collectAsState()
     val scope = rememberCoroutineScope()
     val cleanup = rememberLoad { app.api.cleanupDays() }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Profile", style = MaterialTheme.typography.headlineSmall)
+        if (me != null) AccountSection(app.api, me, onMeChanged)
         Section("Offline music") {
             Text("${downloads.size} tracks · ${formatBytes(app.offline.usedBytes)} of ${formatBytes(OfflineStore.MAX_BYTES)}")
             Text("Only gym-library tracks can be saved offline. YouTube content is never downloaded.", style = MaterialTheme.typography.bodySmall)
@@ -47,8 +51,8 @@ fun ProfileScreen(app: GymApplication, onSignOut: () -> Unit) {
             OutlinedButton(onClick = { scope.launch { app.offline.cleanup() } }) { Text("Run auto-cleanup now") }
             OutlinedButton(onClick = { scope.launch { downloads.forEach { app.offline.remove(it.trackId) } } }) { Text("Remove all downloads") }
         }
-        Section("AI privacy") {
-            Text("AI consent, chat history and data sharing are managed in the web app under Profile → AI settings.")
+        Section("AI coach & privacy") {
+            Text("Your gym manages the AI coach settings. You can choose what the coach may use and keep or delete your chat history on the website under Profile.")
         }
         Button(onClick = onSignOut) { Text("Sign out") }
     }

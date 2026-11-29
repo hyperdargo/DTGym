@@ -54,6 +54,20 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
     suspend fun get(path: String): Any? = call(request(path).get())
     suspend fun post(path: String, body: JSONObject = JSONObject()): Any? = call(request(path).post(body.toString().toRequestBody(jsonType)))
     suspend fun delete(path: String): Any? = call(request(path).delete())
+    suspend fun patch(path: String, body: JSONObject): Any? = call(request(path).patch(body.toString().toRequestBody(jsonType)))
+
+    /** The signed-in session token, only for handing to this gym's own admin page in a WebView. */
+    val sessionToken: String? get() = session.token
+    val serverBaseUrl: String get() = baseUrl.trimEnd('/')
+
+    suspend fun me(): Me = Parse.me(get("/api/me") as JSONObject)
+    suspend fun updateName(name: String): Me = Parse.me(patch("/api/me", JSONObject().put("name", name)) as JSONObject)
+    suspend fun changeEmail(email: String, currentPassword: String) {
+        post("/api/me/email", JSONObject().put("email", email).put("currentPassword", currentPassword))
+    }
+    suspend fun changePassword(currentPassword: String, newPassword: String) {
+        post("/api/me/password", JSONObject().put("currentPassword", currentPassword).put("newPassword", newPassword))
+    }
 
     suspend fun login(email: String, password: String) {
         val data = post("/api/auth/login", JSONObject().put("email", email).put("password", password)) as JSONObject
