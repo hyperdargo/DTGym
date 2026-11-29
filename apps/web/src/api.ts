@@ -19,7 +19,11 @@ export interface MusicOffer { offer: boolean; playlist?: MusicPlaylist; remember
 export interface Video { id: string; youtubeId: string; title: string; description: string; channelTitle: string; status: string; thumbnailUrl: string }
 export type ChatAction =
   | { type: 'day_override'; overrideId: string; date: string; dayName: string; title: string }
-  | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] };
+  | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] }
+  | { type: 'weekly_plan'; name: string; schedule: PlanDay[]; replacesTrainerPlan: boolean };
+export interface WeekViewDay { dayOfWeek: number; dayName: string; isToday: boolean; title: string | null; focus: string | null; exercises: { exerciseId: string; name: string; sets: number; reps: number; targetWeightKg: number | null }[] }
+export interface WeekView { planId: string | null; planName: string | null; selfMade: boolean; days: WeekViewDay[] }
+export interface RoutineProposal { name: string; schedule: PlanDay[]; text: string; replacesTrainerPlan: boolean }
 export interface ChatReply { threadId: string | null; content: string; intent: string; source: 'recorded' | 'ai' | 'safety'; exerciseRefs: { id: string; name: string }[]; model: { requested: string; served: string | null; fallback: boolean } | null; action?: ChatAction | null }
 
 export interface WellnessPrefs { waterGoalMl: number; remindersOn: boolean; reminderEveryMin: number; reminderStart: string; reminderEnd: string }

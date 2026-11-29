@@ -260,3 +260,15 @@ td { font-variant-numeric: tabular-nums; }
   display: grid; place-items: center; font-size: 12px; background: var(--accent); color: var(--accent-ink);
 }
 @media (prefers-reduced-motion: reduce) { .mix-tile, .mix-tile:hover { transition: none; transform: none; } }
+
+/* Weekly routine */
+.week-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.week-day { background: var(--surface-2); border: 1px solid transparent; border-radius: 14px; padding: 12px; display: grid; gap: 6px; align-content: start; }
+.week-day.today { border-color: var(--accent); }
+.week-day.rest { opacity: .7; }
+.week-title { font-weight: 650; font-size: 15px; }
+.week-ex { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+label.check { display: flex; align-items: center; gap: 8px; }
+.stat-row { display: flex; gap: 18px; flex-wrap: wrap; }
+.stat-row .stat-num { font-size: 26px; }

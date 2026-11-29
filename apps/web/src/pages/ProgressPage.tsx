@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Markdown } from '@gym/ui-core';
 import { api, type BodySummary } from '../api';
-import { WeightTrendChart } from '../components/BodyStats';
 import { CoachLink } from '../components/CoachLink';
 import { useAsync } from '../components/useAsync';
+import { WeightProgress } from '../components/WeightProgress';
 
 interface Report {
   recorded: { sessions: number; plannedSessions: number; consistencyPct: number | null; totalSets: number; totalVolumeKg: number; volumeByMuscle: Record<string, number>; bestSets: { exercise: string; weightKg: number; reps: number }[] };
@@ -15,6 +15,8 @@ export function ProgressPage() {
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const r = useAsync(() => api.get<Report>(`/api/coach/progress?period=${period}&ai=1`), [period]);
   const body = useAsync(() => api.get<BodySummary>('/api/body').catch(() => null));
+  const [bodyNow, setBodyNow] = useState<BodySummary | null>(null);
+  const bodyData = bodyNow ?? body.data;
   const max = Math.max(1, ...Object.values(r.data?.recorded.volumeByMuscle ?? {}));
 
   return (
@@ -53,13 +55,7 @@ export function ProgressPage() {
             {r.data.ai ? <Markdown text={r.data.ai.text} /> : <p className="muted small">AI summary unavailable — share workout data with the coach in Profile to enable it.</p>}
             <CoachLink question={`What should my next goals be based on this ${period}?`} label="Set next goals" />
           </section>
-          {body.data?.profile.consent && (
-            <section className="card">
-              <h2>Body weight <span className="tag recorded">Weekly check-ins</span></h2>
-              <WeightTrendChart logs={body.data.logs} trend={body.data.trendKgPerWeek} />
-              <p className="small muted">{body.data.careNote}</p>
-            </section>
-          )}
+          {bodyData && <WeightProgress data={bodyData} onChange={setBodyNow} />}
         </div>
       )}
     </>

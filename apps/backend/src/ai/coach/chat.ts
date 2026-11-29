@@ -2,7 +2,9 @@ import type { AppContext } from '../../core/context.js';
 import { newId } from '../../lib/crypto.js';
 import { notFound } from '../../lib/errors.js';
 import type { ChatMessage, ChatThread } from '../../store/ai-types.js';
-import type { User } from '../../store/types.js';
+import type { PlanDay, User } from '../../store/types.js';
+import { parseWeekEdit, parseWeeklyRequest } from '../../wellness/weekly-plan.js';
+import { describeActiveWeek, proposeEdit, proposeWeek } from '../../wellness/routine-service.js';
 import { complete, completeStream } from '../provider/gateway.js';
 import { classifyIntent, coachPrompt, describeToday, PAIN_RESPONSE } from './coach.js';
 import { dayName, localDateIn, memberTimezone } from '../../core/schedule.js';
@@ -26,7 +28,8 @@ export interface ChatReply {
 
 export type ChatAction =
   | { readonly type: 'day_override'; readonly overrideId: string; readonly date: string; readonly dayName: string; readonly title: string }
-  | { readonly type: 'part_videos'; readonly part: { readonly key: string; readonly label: string }; readonly videos: readonly { readonly youtubeId: string; readonly title: string; readonly source: string }[] };
+  | { readonly type: 'part_videos'; readonly part: { readonly key: string; readonly label: string }; readonly videos: readonly { readonly youtubeId: string; readonly title: string; readonly source: string }[] }
+  | { readonly type: 'weekly_plan'; readonly name: string; readonly schedule: readonly PlanDay[]; readonly replacesTrainerPlan: boolean };
 
 export async function listThreads(ctx: AppContext, member: User): Promise<ChatThread[]> {
   return (await ctx.store.chatThreads.find({ memberId: member.id })).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
@@ -120,6 +123,27 @@ async function localAnswer(ctx: AppContext, member: User, message: string): Prom
       return { content, intent, source: 'recorded', exerciseRefs: [], model: null,
         action: { type: 'part_videos', part: result.part, videos: result.videos.map((v) => ({ youtubeId: v.youtubeId, title: v.title, source: v.source })) } };
     }
+  }
+  if (intent === 'weekly_plan') {
+    const request = parseWeeklyRequest(message);
+    if (request) {
+      const proposal = await proposeWeek(ctx, member, request);
+      return { content: proposal.text, intent, source: 'recorded', exerciseRefs: await exerciseRefs(ctx, proposal.text), model: null,
+        action: { type: 'weekly_plan', name: proposal.name, schedule: proposal.schedule, replacesTrainerPlan: proposal.replacesTrainerPlan } };
+    }
+  }
+  if (intent === 'edit_week') {
+    const edit = parseWeekEdit(message);
+    const proposal = edit ? await proposeEdit(ctx, member, edit) : null;
+    if (proposal) {
+      return { content: `Updated routine:\n\n${proposal.text.split('\n').slice(1).join('\n')}`, intent, source: 'recorded',
+        exerciseRefs: await exerciseRefs(ctx, proposal.text), model: null,
+        action: { type: 'weekly_plan', name: proposal.name, schedule: proposal.schedule, replacesTrainerPlan: proposal.replacesTrainerPlan } };
+    }
+  }
+  if (intent === 'week_view') {
+    const text = await describeActiveWeek(ctx, member);
+    return { content: text, intent, source: 'recorded', exerciseRefs: await exerciseRefs(ctx, text), model: null };
   }
   if (intent === 'today_workout') {
     const { text } = await describeToday(ctx, member);

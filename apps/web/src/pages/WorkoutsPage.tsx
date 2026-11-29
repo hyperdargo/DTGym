@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Markdown } from '@gym/ui-core';
-import { api, type Exercise, type MusicOffer, type Session, type Today } from '../api';
+import { api, type Exercise, type MusicOffer, type Session, type Today, type WeekView } from '../api';
 import { CoachLink } from '../components/CoachLink';
 import { useAsync } from '../components/useAsync';
 import { OverrideBanner } from '../components/Wellness';
+import { RoutineSetup, WeekGrid } from '../components/WeekRoutine';
 import { useMusic } from '../music/MusicProvider';
 
 interface Summary {
@@ -15,6 +16,9 @@ interface Summary {
 export function WorkoutsPage() {
   const today = useAsync(() => api.get<Today>('/api/workouts/today'));
   const exercises = useAsync(() => api.get<Exercise[]>('/api/exercises'));
+  const week = useAsync(() => api.get<WeekView>('/api/workouts/week'));
+  const [setupOpen, setSetupOpen] = useState(false);
+  const onPlanSaved = () => { setSetupOpen(false); void week.reload(); void today.reload(); };
   const music = useMusic();
   const [session, setSession] = useState<Session | null>(null);
   const [offer, setOffer] = useState<MusicOffer | null>(null);
@@ -143,6 +147,19 @@ export function WorkoutsPage() {
             </div>
           )}
         </div>
+      )}
+      {!session && week.data && (
+        <section className="card stack" style={{ marginTop: 16 }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2>Your week{week.data.planName ? <span className="tag">{week.data.planName}</span> : null}</h2>
+            <span className="row">
+              <CoachLink question="Show my weekly routine" label="Change with coach" />
+              <button className="btn" onClick={() => setSetupOpen(!setupOpen)}>{setupOpen ? 'Close' : week.data.planId ? 'Build a new routine' : 'Build my routine'}</button>
+            </span>
+          </div>
+          <WeekGrid week={week.data} />
+          {(setupOpen || !week.data.planId) && <RoutineSetup onSaved={onPlanSaved} />}
+        </section>
       )}
     </>
   );

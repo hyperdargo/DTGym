@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { YouTubeEmbed } from '@gym/ui-core';
 import { api, type ChatAction } from '../api';
+import { WeeklyPlanAction } from './WeekRoutine';
 
 type Status = 'idle' | 'busy' | 'applied' | 'dismissed' | 'error';
 
@@ -46,5 +47,7 @@ function PartVideosAction({ action }: { readonly action: Extract<ChatAction, { t
 }
 
 export function ChatActionView({ action }: { readonly action: ChatAction }) {
-  return action.type === 'day_override' ? <DayOverrideAction action={action} /> : <PartVideosAction action={action} />;
+  if (action.type === 'day_override') return <DayOverrideAction action={action} />;
+  if (action.type === 'weekly_plan') return <WeeklyPlanAction action={action} />;
+  return <PartVideosAction action={action} />;
 }

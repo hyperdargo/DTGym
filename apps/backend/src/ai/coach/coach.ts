@@ -6,12 +6,15 @@ import { buildCoachContext } from './context.js';
 import { detectsExtremeDiet, detectsPainOrInjury, HEALTHCARE_REFERRAL, SAFETY_SYSTEM_RULES } from './safety.js';
 import { parseAdjustRequest } from '../../wellness/day-override.js';
 import { findPart } from '../../wellness/muscle-parts.js';
+import { parseWeekEdit, parseWeeklyRequest } from '../../wellness/weekly-plan.js';
 
-export type Intent = 'today_workout' | 'pain' | 'diet_safety' | 'body_adjust' | 'adjust_day' | 'part_video' | 'general';
+export type Intent = 'today_workout' | 'week_view' | 'weekly_plan' | 'edit_week' | 'pain' | 'diet_safety' | 'body_adjust' | 'adjust_day' | 'part_video' | 'general';
 
 const BODY_ADJUST_PATTERN = /\b(adjust|tune|update|change|adapt|fit|base[d]?)\b.*\b(workouts?|plan|training|routine)\b.*\b(weight|age|height|body|goal|stats)\b|\b(for|to) my (weight|age|height|body|goal)\b/i;
 
 const TODAY_PATTERN = /(what|which).*(train|workout|do|exercise).*(today|now)|today'?s (workout|session|plan)|workout (for )?today/i;
+
+const WEEK_VIEW_PATTERN = /\b(show|see|view|list|what('?s| is)|whats)\b.*\b(week(ly)?|routine|schedule|split|all (the )?days|each day|every day|full plan|whole plan)\b|\bwhat do i do on (each|every|which) day\b|\b(my|the) (weekly )?(routine|schedule|split)\b\??$/i;
 
 const VIDEO_PATTERN = /\b(videos?|demo|tutorial|shorts?|show me|how (do|to|should) (i )?(train|do|hit|work|grow|build))\b/i;
 
@@ -19,7 +22,13 @@ export function classifyIntent(text: string): Intent {
   if (detectsPainOrInjury(text)) return 'pain';
   if (detectsExtremeDiet(text)) return 'diet_safety';
   if (BODY_ADJUST_PATTERN.test(text)) return 'body_adjust';
-  if (parseAdjustRequest(text)) return 'adjust_day';
+  if (parseWeeklyRequest(text)) return 'weekly_plan';
+  if (WEEK_VIEW_PATTERN.test(text)) return 'week_view';
+  // A change to the routine ("make Tuesday legs only") vs a one-day swap ("only 3 chest today").
+  const edit = parseWeekEdit(text);
+  const swap = parseAdjustRequest(text);
+  if (edit && (edit.permanent || !swap)) return 'edit_week';
+  if (swap) return 'adjust_day';
   if (VIDEO_PATTERN.test(text) && findPart(text)) return 'part_video';
   if (TODAY_PATTERN.test(text)) return 'today_workout';
   return 'general';

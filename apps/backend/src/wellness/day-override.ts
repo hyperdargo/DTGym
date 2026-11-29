@@ -31,7 +31,10 @@ const INTENT_WORDS = /\b(only|just|can|could|will|want|wanna|gonna|going to|do|i
 /** Pure parser. Returns null when the message isn't a request to change a day's workout. */
 export function parseAdjustRequest(text: string): AdjustRequest | null {
   const lower = text.toLowerCase();
-  if (/^\s*(how|what|why|which|when|should)\b/.test(lower) || !INTENT_WORDS.test(lower)) return null;
+  if (/^\s*(how|what|why|which|when|where|should)\b/.test(lower) || !INTENT_WORDS.test(lower)) return null;
+  // "dude where's triceps on sunday?" asks about the plan; it isn't a request to change a day.
+  const asksSomething = /\?\s*$/.test(lower) && /\b(where|why|what|how|which|is|are|does|did)\b/.test(lower);
+  if (asksSomething && !/\b(can i|could i|i can|i could|i want|i wanna|swap|change|replace|instead)\b/.test(lower)) return null;
   const targets: AdjustTarget[] = [];
   for (const match of lower.matchAll(COUNT_THEN_MUSCLE)) {
     // "3 upper chest" → phrase; "3 sets of chest" → look a little further ahead.
