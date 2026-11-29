@@ -58,9 +58,11 @@ export interface YouTubeEmbedProps {
   readonly playlistId?: string;
   readonly title: string;
   readonly onReady?: (player: YtPlayer) => void;
+  /** Start playing as soon as the player is ready (only after a user tap; browsers block it otherwise). */
+  readonly autoplay?: boolean;
 }
 
-export function YouTubeEmbed({ videoId, playlistId, title, onReady }: YouTubeEmbedProps) {
+export function YouTubeEmbed({ videoId, playlistId, title, onReady, autoplay = false }: YouTubeEmbedProps) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -77,10 +79,11 @@ export function YouTubeEmbed({ videoId, playlistId, title, onReady }: YouTubeEmb
         player = new window.YT.Player(target, {
           videoId,
           host: 'https://www.youtube-nocookie.com',
-          playerVars: { controls: 1, rel: 0, playsinline: 1, ...(playlistId ? { listType: 'playlist', list: playlistId } : {}) },
+          playerVars: { controls: 1, rel: 0, playsinline: 1, autoplay: autoplay ? 1 : 0, ...(playlistId ? { listType: 'playlist', list: playlistId } : {}) },
           events: {
             onReady: () => {
               setState('ready');
+              if (player && autoplay) player.playVideo();
               if (player) onReady?.(player);
             },
             onError: (e: { data: number }) => {
@@ -98,7 +101,7 @@ export function YouTubeEmbed({ videoId, playlistId, title, onReady }: YouTubeEmb
       cancelled = true;
       player?.destroy();
     };
-  }, [videoId, playlistId, onReady]);
+  }, [videoId, playlistId, onReady, autoplay]);
 
   return (
     <figure className="yt">

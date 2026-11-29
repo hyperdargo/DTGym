@@ -14,7 +14,7 @@ export function MiniPlayer() {
           <span className="title">YouTube playlist</span>
           <button className="btn ghost small" onClick={m.stop} aria-label="Close player">✕</button>
         </div>
-        <YouTubeEmbed playlistId={m.youtubePlaylistId} title="YouTube playlist" />
+        <YouTubeEmbed playlistId={m.youtubePlaylistId} title="YouTube playlist" autoplay />
       </aside>
     );
   }

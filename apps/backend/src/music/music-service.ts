@@ -155,7 +155,8 @@ export async function workoutMusicOffer(ctx: AppContext, actor: Actor, focus: st
   const preferredId = prefs.playlistByFocus[focus] ?? prefs.lastWorkoutPlaylistId;
   const playlist = playlists.find((p) => p.id === preferredId)
     ?? playlists.find((p) => p.workoutFocus === focus && p.ownerId === actor.id)
-    ?? playlists.find((p) => p.workoutFocus === focus);
+    ?? playlists.find((p) => p.workoutFocus === focus)
+    ?? playlists.find((p) => p.shared && p.category === 'Workout Motivation');
   return playlist ? { offer: true as const, playlist, remembered: playlist.id === preferredId } : { offer: false as const };
 }
 

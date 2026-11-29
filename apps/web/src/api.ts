@@ -10,7 +10,7 @@ export interface Exercise { id: string; name: string; muscleGroup: string; equip
 export interface LoggedSet { exerciseId: string; weightKg: number; reps: number; at: string }
 export interface Session { id: string; focus: string; startedAt: string; completedAt: string | null; sets: LoggedSet[] }
 export interface Track { id: string; title: string; artist: string; category: string; durationSec: number | null; mimeType: string }
-export interface MusicPlaylist { id: string; name: string; workoutFocus: string | null; shared: boolean; items: ({ source: 'library'; trackId: string } | { source: 'youtube'; playlistRef: string })[] }
+export interface MusicPlaylist { id: string; name: string; category?: string | null; workoutFocus: string | null; shared: boolean; items: ({ source: 'library'; trackId: string } | { source: 'youtube'; playlistRef: string })[] }
 export interface YtPlaylist { id: string; youtubePlaylistId: string; title: string; thumbnailUrl: string; status: string; itemsKnown: boolean; items: { youtubeId: string; title: string }[] }
 export type Playback =
   | { kind: 'native-stream'; url: string; mimeType: string }

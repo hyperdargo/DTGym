@@ -89,13 +89,13 @@ describe('workout music integration', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
   });
 
-  it('offers (but does not force) a playlist that is not remembered yet', async () => {
+  it('starts workout music on the Start tap and lets the member keep or stop it', async () => {
     routes['/api/workouts/start'] = { session: { id: 's1', focus: 'chest', startedAt: '', completedAt: null, sets: [] }, music: { offer: true, remembered: false, playlist: { id: 'pl1', name: 'Chest Day', workoutFocus: 'chest', shared: true, items: [] } } };
     renderApp();
     fireEvent.click(await screen.findByRole('button', { name: 'Start workout' }));
-    expect(await screen.findByText('Play “Chest Day” for this workout?')).toBeTruthy();
-    expect(playSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Play & remember/ }));
+    expect(await screen.findByText('♪ Playing “Chest Day”')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop music' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Always for chest days/ }));
     await waitFor(() => expect(posts.some((p) => p.url === '/api/music/workout-playlist')).toBe(true));
     await waitFor(() => expect(playSpy).toHaveBeenCalled());
   });

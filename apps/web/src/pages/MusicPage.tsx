@@ -41,9 +41,33 @@ export function MusicPage() {
   const favTracks = (prefs.data?.favorites ?? []).map(byId).filter((t): t is Track => Boolean(t));
   const recentTracks = (prefs.data?.recent ?? []).map((r) => byId(r.trackId)).filter((t): t is Track => Boolean(t)).slice(0, 10);
 
+  const workoutMixes = (playlists.data ?? []).filter((p) => p.shared && p.items.some((i) => i.source === 'youtube'));
+  const playRandom = () => {
+    const pick = workoutMixes[Math.floor(Math.random() * workoutMixes.length)];
+    if (pick) void music.playPlaylist(pick.id);
+  };
+
   return (
     <>
-      <h1>Music</h1>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <h1>Music</h1>
+        {workoutMixes.length > 0 && <button className="btn primary" onClick={playRandom}>▶ Play something to train to</button>}
+      </div>
+      {workoutMixes.length > 0 && (
+        <section className="stack" aria-labelledby="mixes-h" style={{ marginBottom: 24 }}>
+          <h2 id="mixes-h">Workout music</h2>
+          <p className="muted small">Hand-picked YouTube playlists. They also start on their own when you tap Start workout.</p>
+          <div className="mix-grid">
+            {workoutMixes.map((p) => (
+              <button key={p.id} className="mix-tile" onClick={() => music.playPlaylist(p.id)} aria-label={`Play ${p.name}`}>
+                <span className="mix-cat">{p.category ?? 'Mix'}</span>
+                <span className="mix-name">{p.name}</span>
+                <span className="mix-play" aria-hidden="true">▶</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="grid">
         <section className="card stack" style={{ gridColumn: '1 / -1' }}>
           <h2>Gym library <span className="tag recorded">Plays in background</span></h2>

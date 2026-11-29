@@ -32,18 +32,24 @@ export function WorkoutsPage() {
       const res = await api.post<{ session: Session; music: MusicOffer }>('/api/workouts/start', {});
       setSession(res.session);
       setSummary(null);
-      // Remembered preference starts automatically; otherwise we only offer it.
-      if (res.music.offer && res.music.remembered && res.music.playlist) void music.playPlaylist(res.music.playlist.id).catch(() => undefined);
-      else setOffer(res.music);
+      // Workout music starts with the Start tap (the user gesture browsers need for sound).
+      // Members turn this off with "offer music on workout start" in their music preferences.
+      if (res.music.offer && res.music.playlist) {
+        void music.playPlaylist(res.music.playlist.id).catch(() => undefined);
+        if (!res.music.remembered) setOffer(res.music);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start');
     }
   };
 
-  const acceptOffer = async (remember: boolean) => {
+  const keepMusic = async () => {
     if (!offer?.playlist || !session) return;
-    await music.playPlaylist(offer.playlist.id).catch(() => undefined);
-    if (remember) await api.post('/api/music/workout-playlist', { focus: session.focus, playlistId: offer.playlist.id }).catch(() => undefined);
+    await api.post('/api/music/workout-playlist', { focus: session.focus, playlistId: offer.playlist.id }).catch(() => undefined);
+    setOffer(null);
+  };
+  const stopMusic = () => {
+    music.stop();
     setOffer(null);
   };
 
@@ -105,8 +111,8 @@ export function WorkoutsPage() {
           {!session && <div className="row"><button className="btn primary" onClick={start}>Start workout</button><CoachLink question="What should I train today?" /></div>}
           {offer?.offer && offer.playlist && (
             <div className="notice row" style={{ justifyContent: 'space-between' }}>
-              <span>Play “{offer.playlist.name}” for this workout?</span>
-              <span className="row"><button className="btn primary" onClick={() => acceptOffer(true)}>Play &amp; remember</button><button className="btn" onClick={() => acceptOffer(false)}>Just once</button><button className="btn ghost" onClick={() => setOffer(null)}>No thanks</button></span>
+              <span>♪ Playing “{offer.playlist.name}”</span>
+              <span className="row"><button className="btn primary" onClick={keepMusic}>Always for {session?.focus ?? 'this'} days</button><Link className="btn" to="/music">Change</Link><button className="btn ghost" onClick={stopMusic}>Stop music</button></span>
             </div>
           )}
           {cheer && <div className="notice">{cheer}</div>}
