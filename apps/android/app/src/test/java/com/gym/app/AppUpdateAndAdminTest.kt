@@ -3,6 +3,7 @@ package com.gym.app
 import com.gym.app.ui.screens.AccountRules
 import com.gym.app.ui.screens.AdminLink
 import com.gym.app.ui.screens.classifyAdminLink
+import com.gym.app.update.AppUpdater
 import com.gym.app.update.UpdateManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,12 @@ import org.junit.Test
 
 class AppUpdateAndAdminTest {
     private val sha = "a".repeat(64)
+
+    @Test fun updateDownloadsFromTheGymServerOnly() {
+        val m = UpdateManifest.parse("""{"versionCode":9,"versionName":"1.4.1","file":"DTGym.apk","sha256":"$sha"}""")!!
+        assertEquals("https://gym.example/downloads/DTGym.apk", AppUpdater.downloadUrl("https://gym.example/", m))
+        assertNull(UpdateManifest.parse("""{"versionCode":9,"file":"../evil.apk","sha256":"$sha"}"""))
+    }
 
     @Test fun parsesAValidManifestAndComparesVersions() {
         val m = UpdateManifest.parse("""{"versionCode":6,"versionName":"1.3.0","file":"DTGym.apk","sha256":"${sha.uppercase()}","notes":"New"}""")

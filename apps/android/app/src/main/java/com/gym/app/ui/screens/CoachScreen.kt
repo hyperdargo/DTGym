@@ -114,7 +114,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
         scope.launch {
             val note = if (!save) "Not saved." else runCatching { api.logCompleted(log) }.fold(
                 { kcal -> "Saved. " + (kcal?.let { "About $it kcal burned. " } ?: "") + "See it on the Progress tab." },
-                { "Couldn't save: ${it.message ?: "try again"}" },
+                { e -> if (e.message.orEmpty().contains("already saved", ignoreCase = true)) "Already saved. See it on the Progress tab." else "Couldn't save: ${e.message ?: "try again"}" },
             )
             state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(offerState = note) else l }
         }

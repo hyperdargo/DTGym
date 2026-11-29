@@ -86,6 +86,14 @@ class StatsAndCoachTest {
         assertNull(noTime!!.minutes)
     }
 
+    @Test fun todayCarriesWorkoutsAlreadyDone() {
+        val t = Parse.today(JSONObject("""{"date":"2026-11-29","dayName":"Sunday","planId":"p","planName":"Mine","day":null,"override":null,
+            "done":[{"sessionId":"s1","title":"Chest & Triceps","sets":15,"kcal":180,"notes":"","exercises":[{"exerciseId":"e1","name":"Pec Deck Fly","sets":3,"reps":12,"weightKg":0}]}]}"""))
+        assertEquals(15, t.done.single().sets)
+        assertEquals(listOf("Pec Deck Fly"), t.done.single().exercises)
+        assertTrue(Parse.today(JSONObject("""{"dayName":"Monday","day":null}""")).done.isEmpty())
+    }
+
     @Test fun youtubeUrlsAreOfficialAndValidated() {
         assertEquals(
             "https://www.youtube-nocookie.com/embed/abc123XYZ_-?autoplay=1&playsinline=1&rel=0&origin=https://gym.example",

@@ -399,3 +399,8 @@ label.check { display: flex; align-items: center; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .kpi, .meter-fill { animation: none; } .stats-board { transition: none; } }
 @media (forced-colors: active) { .col, .heat-cell.l4, .meter-fill, .dot { fill: Highlight; background: Highlight; } .line { stroke: Highlight; } }
+
+/* A workout already finished today (saved from the coach or logged live). */
+.done-card { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); margin-bottom: 14px; }
+.done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.done-list li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

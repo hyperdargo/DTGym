@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classifyIntent } from '../src/ai/coach/coach.js';
 import { ensureCatalog } from '../src/wellness/muscle-parts.js';
-import { parseCardioMinutes, parseDuration, parseListedExercises, parseLogRequest } from '../src/wellness/log-workout.js';
+import { applyWeightEdit, parseCardioMinutes, parseDuration, parseListedExercises, parseLogRequest } from '../src/wellness/log-workout.js';
 import { httpApp } from './helpers.js';
 
 describe('saving a finished workout from the coach', () => {
@@ -49,6 +49,24 @@ describe('saving a finished workout from the coach', () => {
     const [session] = await ctx.store.sessions.find({});
     expect(session!.sets).toHaveLength(15);
     expect(session!.notes).toMatch(/cardio 20 min/);
+
+    // "brench press is 5 and other all are 20kgs" revises the proposal and keeps the Save button.
+    const threadId = reply.threadId;
+    const fix = (await app.inject({ method: 'POST', url: '/api/coach/chat', headers, payload: { threadId, message: 'brench press is 5 and other all are 20kgs' } })).json().data;
+    expect(fix.action?.type).toBe('log_workout');
+    const kg = Object.fromEntries(fix.action.exercises.map((e: { name: string; weightKg: number }) => [e.name, e.weightKg]));
+    expect(kg).toEqual({ 'Pec Deck Fly': 20, 'Bench Press': 5, 'Machine Chest Press': 20, 'Rope Pushdown': 20, 'Overhead Triceps Extension': 20 });
+    const resave = await app.inject({ method: 'POST', url: '/api/workouts/log-completed', headers, payload: { ...fix.action, type: undefined } });
+    expect(resave.statusCode).toBe(200);
+    const sessions = await ctx.store.sessions.find({});
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.sets.find((x) => x.weightKg === 5)).toBeTruthy();
+
+    // The Workouts page sees it as done today.
+    const today = (await app.inject({ method: 'GET', url: '/api/workouts/today', headers })).json().data;
+    expect(today.done).toHaveLength(1);
+    expect(today.done[0]).toMatchObject({ title: 'Chest & Triceps', sets: 15 });
+    expect(today.done[0].exercises.map((e: { name: string }) => e.name)).toContain('Rope Pushdown');
   });
 
   it('proposes from the plan, saves only on confirm, refuses a second save, and feeds the stats', async () => {
@@ -78,11 +96,24 @@ describe('saving a finished workout from the coach', () => {
     const visits = await ctx.store.gymVisits.find({});
     expect(Math.round((visits[0]!.checkOutAt!.getTime() - visits[0]!.checkInAt.getTime()) / 60_000)).toBe(74);
 
-    expect((await save()).statusCode).toBe(400);
+    // Saving again (e.g. corrected) replaces the coach-saved workout instead of adding a second one.
+    expect((await save()).statusCode).toBe(200);
+    expect(await ctx.store.sessions.find({})).toHaveLength(1);
     expect((await chat('i finished my workout, save it')).content).toMatch(/already saved/);
 
     const stats = (await app.inject({ method: 'GET', url: '/api/stats?weeks=4', headers })).json().data;
     expect(stats.totals.sessions).toBe(1);
     expect(stats.totals.minutes).toBe(74);
+  });
+});
+
+describe('weight corrections', () => {
+  const ex = [{ name: 'Bench Press', weightKg: 0 }, { name: 'Pec Deck Fly', weightKg: 0 }, { name: 'Rope Pushdown', weightKg: 0 }];
+  it('applies named weights, a default for the rest, and ignores unrelated text', () => {
+    expect(applyWeightEdit('bench press is 5 and other all are 20kgs', ex)?.map((e) => e.weightKg)).toEqual([5, 20, 20]);
+    expect(applyWeightEdit('pec deck at 30 kg', ex)).toBeNull(); // "pec deck" is not the full name "pec deck fly"
+    expect(applyWeightEdit('pec deck fly at 30 kg', ex)?.map((e) => e.weightKg)).toEqual([0, 30, 0]);
+    expect(applyWeightEdit('all 15kg', ex)?.map((e) => e.weightKg)).toEqual([15, 15, 15]);
+    expect(applyWeightEdit('thanks coach', ex)).toBeNull();
   });
 });

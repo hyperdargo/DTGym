@@ -59,11 +59,18 @@ function LogWorkoutAction({ action }: { readonly action: Extract<ChatAction, { t
       setResult(`Saved. About ${r.kcal} kcal${r.minutes ? ` in ${r.minutes} min` : ''}.`);
       setStatus('applied');
     } catch (e) {
-      setResult(e instanceof Error ? e.message : 'Could not save the workout.');
+      const message = e instanceof Error ? e.message : 'Could not save the workout.';
+      // Tapping Save again (e.g. after reopening the chat) is not a failure: it is already recorded.
+      if (/already saved/i.test(message)) {
+        setResult('Already saved.');
+        setStatus('applied');
+        return;
+      }
+      setResult(message);
       setStatus('error');
     }
   };
-  if (status === 'applied') return <p className="notice" role="status">{result} <Link to="/progress">See your stats</Link></p>;
+  if (status === 'applied') return <p className="notice" role="status">{result} <Link to="/workouts">See it on Workouts</Link> · <Link to="/progress">Your stats</Link></p>;
   if (status === 'dismissed') return <p className="small muted">Not saved.</p>;
   return (
     <div className="row" style={{ marginTop: 8 }}>

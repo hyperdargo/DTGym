@@ -92,6 +92,67 @@ export function parseListedExercises(
 const titleFor = (groups: readonly string[]) =>
   [...new Set(groups.filter((g) => g !== 'cardio'))].slice(0, 3).map((g) => g[0]!.toUpperCase() + g.slice(1)).join(' & ') || 'Workout';
 
+/** One-letter typos ("brench") still count as the same word. */
+function near(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; let j = 0; let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+const WEIGHT = /(?:\b(?:is|are|was|were|at|to|with|use|used)\s+|@\s*)(\d{1,4}(?:\.\d+)?)\s*(?:kg|kgs|kilos?)?\b|(\d{1,4}(?:\.\d+)?)\s*(?:kg|kgs|kilos?)\b/i;
+const REST = /\b(other|others|rest|remaining|everything|every ?thing|all)\b/i;
+
+/**
+ * Pure: "bench press is 5 and other all are 20kgs" applied to a proposal's exercises.
+ * Named exercises get their weight; "others/all/rest" sets everything not named. Null when nothing changes.
+ */
+export function applyWeightEdit<T extends { name: string; weightKg: number }>(text: string, exercises: readonly T[]): T[] | null {
+  const named = new Map<number, number>();
+  let rest: number | null = null;
+  for (const clause of text.split(/[,;\n]|\band\b|\bbut\b|\.\s/i)) {
+    const m = clause.match(WEIGHT);
+    if (!m) continue;
+    const kg = Number(m[1] ?? m[2]);
+    if (!(kg >= 0 && kg <= 1000)) continue;
+    const words = tokens(clause);
+    let best = -1; let bestLen = 0;
+    exercises.forEach((e, i) => {
+      const t = tokens(e.name);
+      if (t.length > 0 && t.every((x) => words.some((w) => near(w, x))) && t.length > bestLen) { best = i; bestLen = t.length; }
+    });
+    if (best >= 0) named.set(best, kg);
+    else if (REST.test(clause)) rest = kg;
+  }
+  if (named.size === 0 && rest === null) return null;
+  const out = exercises.map((e, i) => ({ ...e, weightKg: named.get(i) ?? rest ?? e.weightKg }));
+  return out.some((e, i) => e.weightKg !== exercises[i]!.weightKg) ? out : null;
+}
+
+/** Saved by the coach (so a corrected save may replace it), as opposed to logged live set by set. */
+export const coachSaved = (s: { notes?: string | null }) => (s.notes ?? '').startsWith('Saved from the AI coach');
+
+/** The member corrects weights on the last proposal: same workout, new numbers, new Save button. */
+export function reviseProposal(p: LogProposal, text: string): { text: string; proposal: LogProposal } | null {
+  const exercises = applyWeightEdit(text, p.exercises);
+  if (!exercises) return null;
+  const proposal = { ...p, exercises };
+  const lines = exercises.map((e) => `- **${e.name}** — ${e.sets} × ${e.reps}${e.weightKg ? ` @ ${e.weightKg} kg` : ''}`);
+  return {
+    proposal,
+    text: [
+      `Updated. Here's what I'll save for **${p.dayName}: ${p.title}**:`, '', ...lines,
+      ...(p.cardioMinutes ? [`- **Cardio** — ${p.cardioMinutes} min`] : []), '',
+      'Tap **Save workout** to record it. If you already saved this workout, this replaces it.',
+    ].join('\n'),
+  };
+}
+
 export interface LoggedExercise { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }
 export interface LogProposal { date: string; dayName: string; title: string; minutes: number | null; cardioMinutes: number | null; exercises: LoggedExercise[] }
 
@@ -108,7 +169,8 @@ export async function proposeLog(ctx: AppContext, member: User, req: LogRequest,
   const cardioMinutes = parseCardioMinutes(message);
   const sessions = await ctx.store.sessions.find({ memberId: member.id });
   const sameDay = sessions.filter((s) => localDateIn(s.startedAt, tz) === date);
-  if (sameDay.some((s) => s.completedAt && s.sets.length > 0)) {
+  const finished = sameDay.filter((s) => s.completedAt && s.sets.length > 0);
+  if (finished.length > 0 && (listed.length === 0 || finished.some((s) => !coachSaved(s)))) {
     return { text: `Your ${req.when === 'today' ? "today's" : "yesterday's"} workout is already saved. You can see it on the Progress page.`, proposal: null };
   }
 
@@ -166,7 +228,8 @@ export async function saveLoggedWorkout(
 
   const sessions = await ctx.store.sessions.find({ memberId: member.id });
   const sameDay = sessions.filter((s) => localDateIn(s.startedAt, tz) === input.date);
-  if (sameDay.some((s) => s.completedAt && s.sets.length > 0)) throw badRequest('This workout is already saved.');
+  const finished = sameDay.filter((s) => s.completedAt && s.sets.length > 0);
+  if (finished.some((s) => !coachSaved(s))) throw badRequest('This workout is already saved.');
 
   const end = input.date === today ? now : new Date(now.getTime() - 86_400_000);
   const minutes = input.minutes;
@@ -175,13 +238,20 @@ export async function saveLoggedWorkout(
     exerciseId: e.exerciseId, weightKg: e.weightKg, reps: e.reps, at: new Date(start.getTime() + i * 60_000).toISOString(),
   })));
 
+  const notes = `Saved from the AI coach${input.cardioMinutes ? ` · cardio ${input.cardioMinutes} min` : ''}`;
+  const earlier = finished.find(coachSaved);
+  if (earlier) {
+    const session = await ctx.store.sessions.update(earlier.id, { sets: planned, focus: input.title.slice(0, 40) || earlier.focus, notes });
+    const body = await bodyWeightFor(ctx, member.id);
+    return { session, kcal: estimateSessionKcal(session.sets, body.kg), minutes };
+  }
   const open = sameDay.find((s) => !s.completedAt);
   const plan = await activePlan(ctx, member.id);
   const session = open
     ? await ctx.store.sessions.update(open.id, { completedAt: end, sets: open.sets.length ? open.sets : planned })
     : await ctx.store.sessions.insert({
       id: newId(), gymId: member.gymId, memberId: member.id, planId: plan?.id ?? null, dayOfWeek: weekdayOfDate(input.date),
-      focus: input.title.slice(0, 40) || 'general', startedAt: start, completedAt: end, sets: planned, painReported: false, notes: `Saved from the AI coach${input.cardioMinutes ? ` · cardio ${input.cardioMinutes} min` : ''}`,
+      focus: input.title.slice(0, 40) || 'general', startedAt: start, completedAt: end, sets: planned, painReported: false, notes,
     });
 
   // Gym time: close a running timer, or record the stated duration if nothing was tracked that day.
@@ -194,4 +264,32 @@ export async function saveLoggedWorkout(
   }
   const body = await bodyWeightFor(ctx, member.id);
   return { session, kcal: estimateSessionKcal(session.sets, body.kg), minutes };
+}
+
+export interface DoneWorkout {
+  sessionId: string;
+  title: string;
+  sets: number;
+  kcal: number;
+  notes: string;
+  exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[];
+}
+
+/** Finished workouts (with sets) on the member's local date, newest first — saved from the coach or logged live. */
+export async function doneOn(ctx: AppContext, member: { id: string; gymId: string }, date: string): Promise<DoneWorkout[]> {
+  const tz = await memberTimezone(ctx, member.gymId);
+  const sessions = (await ctx.store.sessions.find({ memberId: member.id }))
+    .filter((s) => s.completedAt && s.sets.length > 0 && localDateIn(s.startedAt, tz) === date)
+    .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+  if (sessions.length === 0) return [];
+  const names = new Map((await ctx.store.exercises.find()).map((e) => [e.id, e.name] as const));
+  const body = await bodyWeightFor(ctx, member.id);
+  return sessions.map((s) => {
+    const byId = new Map<string, DoneWorkout['exercises'][number]>();
+    for (const set of s.sets) {
+      const e = byId.get(set.exerciseId) ?? { exerciseId: set.exerciseId, name: names.get(set.exerciseId) ?? 'Exercise', sets: 0, reps: set.reps, weightKg: set.weightKg };
+      byId.set(set.exerciseId, { ...e, sets: e.sets + 1, weightKg: Math.max(e.weightKg, set.weightKg) });
+    }
+    return { sessionId: s.id, title: s.focus, sets: s.sets.length, kcal: estimateSessionKcal(s.sets, body.kg), notes: s.notes ?? '', exercises: [...byId.values()] };
+  });
 }

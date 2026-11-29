@@ -58,7 +58,12 @@ fun HomeScreen(api: ApiClient, me: Me?, onCoach: () -> Unit, onWorkout: () -> Un
                             Text(t.title ?: if (t.planName == null) "No routine yet" else "Rest day", style = MaterialTheme.typography.headlineSmall)
                         }
                     }
+                    t.done.forEach { d ->
+                        Text("✓ Done today: ${d.title} · ${d.sets} sets · ~${d.kcal} kcal", style = MaterialTheme.typography.titleSmall)
+                        if (d.exercises.isNotEmpty()) Text(d.exercises.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                    }
                     when {
+                        t.done.isNotEmpty() -> OutlinedButton(onClick = onProgress) { Text("See your stats") }
                         t.exercises.isNotEmpty() -> {
                             Text("${t.exercises.size} exercises · ${t.exercises.sumOf { it.sets }} sets", style = MaterialTheme.typography.bodyMedium)
                             Button(onClick = onWorkout, modifier = Modifier.fillMaxWidth()) { Text("Start workout") }

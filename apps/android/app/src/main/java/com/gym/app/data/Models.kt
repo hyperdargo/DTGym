@@ -19,7 +19,10 @@ data class Video(val id: String, val youtubeId: String, val title: String, val s
 data class PlanExercise(val exerciseId: String, val sets: Int, val reps: Int, val targetWeightKg: Double?, val notes: String)
 
 /** [swapped] = today uses a day the member picked via the coach (the trainer plan is unchanged). */
-data class TodayWorkout(val dayName: String, val planName: String?, val title: String?, val focus: String?, val exercises: List<PlanExercise>, val swapped: Boolean = false)
+data class TodayWorkout(val dayName: String, val planName: String?, val title: String?, val focus: String?, val exercises: List<PlanExercise>, val swapped: Boolean = false, val done: List<DoneWorkout> = emptyList())
+
+/** A workout already finished today (logged live or saved from the coach). */
+data class DoneWorkout(val title: String, val sets: Int, val kcal: Int, val exercises: List<String>)
 
 /** A coach stream event. [dayOverride] is set when the coach proposed a one-day workout swap. */
 data class CoachEvent(val type: String, val text: String?, val threadId: String?, val error: String?, val dayOverride: DayOverrideOffer? = null, val weeklyPlan: WeeklyPlanOffer? = null, val logWorkout: LogWorkoutOffer? = null)
@@ -99,7 +102,8 @@ object Parse {
                 it.optString("notes"),
             )
         } ?: emptyList()
-        return TodayWorkout(o.optString("dayName"), o.optStringOrNull("planName"), day?.optString("title"), day?.optString("focus"), exercises, o.optJSONObject("override") != null)
+        return TodayWorkout(o.optString("dayName"), o.optStringOrNull("planName"), day?.optString("title"), day?.optString("focus"), exercises, o.optJSONObject("override") != null,
+            o.optJSONArray("done")?.mapObjects { d -> DoneWorkout(d.optString("title"), d.optInt("sets"), d.optInt("kcal"), d.optJSONArray("exercises")?.mapObjects { it.optString("name") }.orEmpty()) }.orEmpty())
     }
 
     fun coachEvent(json: String): CoachEvent {

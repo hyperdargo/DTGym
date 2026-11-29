@@ -7,6 +7,7 @@ import type { AppContext } from '../core/context.js';
 import { activePlan, todaysWorkout } from '../core/schedule.js';
 import { createUser, publicUser } from '../core/users.js';
 import { completeWorkout, logSet, startWorkout } from '../core/workouts.js';
+import { doneOn } from '../wellness/log-workout.js';
 import { summarizeWorkout } from '../ai/coach/summary.js';
 import { hashPassword, newId, verifyPassword } from '../lib/crypto.js';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/errors.js';
@@ -120,7 +121,9 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.get('/api/workouts/today', async (req) => {
     const actor = await actorFrom(ctx, req);
-    return ok(await todaysWorkout(ctx, actor.id, actor.gymId));
+    const today = await todaysWorkout(ctx, actor.id, actor.gymId);
+    // Workouts already finished today (live or saved from the coach), so the page can show them as done.
+    return ok({ ...today, done: await doneOn(ctx, actor, today.date) });
   });
 
   app.get('/api/workouts/history', async (req) => {

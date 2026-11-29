@@ -14,7 +14,7 @@ import { describeProposal, parseAdjustRequest, proposeOverride } from '../../wel
 import { findPart } from '../../wellness/muscle-parts.js';
 import { proposeBodyAdjustment } from '../../wellness/body-stats.js';
 import { DIET_REFERRAL } from './safety.js';
-import { parseLogRequest, proposeLog, type LogProposal } from '../../wellness/log-workout.js';
+import { parseListedExercises, parseLogRequest, proposeLog, reviseProposal, type LogProposal } from '../../wellness/log-workout.js';
 
 export interface ChatReply {
   readonly threadId: string | null;
@@ -84,10 +84,27 @@ async function history(ctx: AppContext, thread: ChatThread | null) {
 }
 
 /** Handles deterministic intents locally; returns null when the AI should answer. */
-async function localAnswer(ctx: AppContext, member: User, message: string): Promise<Omit<ChatReply, 'threadId'> | null> {
+/** The most recent "save this workout" proposal in the thread, if the coach's last reply made one. */
+async function lastLogProposal(ctx: AppContext, thread: ChatThread | null): Promise<LogProposal | null> {
+  if (!thread) return null;
+  const messages = (await ctx.store.chatMessages.find({ threadId: thread.id })).sort((a, b) => b.at.getTime() - a.at.getTime());
+  const lastReply = messages.find((m) => m.role === 'assistant');
+  const action = (lastReply?.meta as { action?: { type?: string } | null } | undefined)?.action;
+  return action?.type === 'log_workout' ? (action as unknown as LogProposal) : null;
+}
+
+async function localAnswer(ctx: AppContext, member: User, message: string, lastProposal: LogProposal | null = null): Promise<Omit<ChatReply, 'threadId'> | null> {
   const intent = classifyIntent(message);
   if (intent === 'pain') return { content: PAIN_RESPONSE, intent, source: 'safety', exerciseRefs: [], model: null };
   if (intent === 'diet_safety') return { content: DIET_REFERRAL, intent, source: 'safety', exerciseRefs: [], model: null };
+  // "bench press is 5 and the others are 20 kg" right after a proposal: revise it, keep the Save button.
+  if (lastProposal && !(intent === 'log_workout' && parseListedExercises(message, await ctx.store.exercises.find()).length > 0)) {
+    const revised = reviseProposal(lastProposal, message);
+    if (revised) {
+      return { content: revised.text, intent: 'log_workout', source: 'recorded', exerciseRefs: await exerciseRefs(ctx, revised.text), model: null,
+        action: { type: 'log_workout' as const, ...revised.proposal } };
+    }
+  }
   if (intent === 'body_adjust') {
     try {
       const adj = await proposeBodyAdjustment(ctx, member);
@@ -165,8 +182,9 @@ async function localAnswer(ctx: AppContext, member: User, message: string): Prom
 export async function sendMessage(ctx: AppContext, member: User, threadId: string | null, message: string): Promise<ChatReply> {
   const thread = await ensureThread(ctx, member, threadId, message);
   const past = await history(ctx, thread);
+  const lastProposal = await lastLogProposal(ctx, thread);
   await persist(ctx, member, thread, 'user', message);
-  const local = await localAnswer(ctx, member, message);
+  const local = await localAnswer(ctx, member, message, lastProposal);
   if (local) {
     await persist(ctx, member, thread, 'assistant', local.content, { intent: local.intent, source: local.source, action: local.action ?? null });
     return { ...local, threadId: thread?.id ?? null };
@@ -192,8 +210,9 @@ export type StreamEvent =
 export async function* streamMessage(ctx: AppContext, member: User, threadId: string | null, message: string): AsyncGenerator<StreamEvent> {
   const thread = await ensureThread(ctx, member, threadId, message);
   const past = await history(ctx, thread);
+  const lastProposal = await lastLogProposal(ctx, thread);
   await persist(ctx, member, thread, 'user', message);
-  const local = await localAnswer(ctx, member, message);
+  const local = await localAnswer(ctx, member, message, lastProposal);
   if (local) {
     yield { type: 'meta', threadId: thread?.id ?? null, intent: local.intent, source: local.source, action: local.action ?? null };
     yield { type: 'delta', text: local.content };

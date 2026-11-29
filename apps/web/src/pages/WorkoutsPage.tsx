@@ -122,11 +122,23 @@ export function WorkoutsPage() {
       <div className="page-head"><h1>Workouts</h1>{session && <span className="tag">~{sessionKcal} kcal so far</span>}</div>
       {error && <p className="error" role="alert">{error}</p>}
       {today.data && <OverrideBanner today={today.data} onReverted={() => void today.reload()} />}
+      {!session && (today.data?.done ?? []).map((d) => (
+        <section key={d.sessionId} className="card stack done-card" aria-label="Workout done today">
+          <h2 className="row">✓ Done today: {d.title} <span className="tag recorded">{d.sets} sets · ~{d.kcal} kcal</span></h2>
+          <ul className="done-list">
+            {d.exercises.map((e) => <li key={e.exerciseId}><Link to={`/exercises/${e.exerciseId}`}>{e.name}</Link> <span className="muted">{e.sets} × {e.reps}{e.weightKg ? ` @ ${e.weightKg} kg` : ''}</span></li>)}
+          </ul>
+          {d.notes && <p className="small muted">{d.notes}</p>}
+          <div className="row"><Link className="btn" to="/progress">See your stats</Link></div>
+        </section>
+      ))}
       {today.data && !today.data.day && !session && <div className="card"><p className="muted">{today.data.planId ? 'Rest day today.' : 'No plan yet. Build one below.'}</p><button className="btn" onClick={start}>Log a free workout</button></div>}
       {today.data?.day && (
         <div className="card stack">
           <h2 className="row">{today.data.day.title} <span className="tag">{today.data.dayName}</span></h2>
-          {!session && <div className="row"><button className="btn primary" onClick={start}>Start workout</button><CoachLink question="What should I train today?" /></div>}
+          {!session && (today.data.done?.length
+            ? <div className="row"><span className="muted small">Today's planned workout. You've already saved a workout today.</span><button className="btn" onClick={start}>Log another workout</button></div>
+            : <div className="row"><button className="btn primary" onClick={start}>Start workout</button><CoachLink question="What should I train today?" /></div>)}
           {cheer && <div className="notice">{cheer}</div>}
           {today.data.day.exercises.map((e) => {
             const ex = byId.get(e.exerciseId);

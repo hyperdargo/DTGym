@@ -5,7 +5,8 @@ export const api = createApi(import.meta.env.VITE_API_BASE ?? '');
 // Response shapes used by the member app (subset of backend records).
 export interface PlanExercise { exerciseId: string; sets: number; reps: number; targetWeightKg: number | null; notes: string }
 export interface PlanDay { dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[] }
-export interface Today { date: string; dayName: string; planId: string | null; planName: string | null; day: PlanDay | null; override: { id: string; source: 'ai' | 'member'; request: string; planDay: PlanDay | null } | null }
+export interface DoneWorkout { sessionId: string; title: string; sets: number; kcal: number; notes: string; exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[] }
+export interface Today { date: string; dayName: string; planId: string | null; planName: string | null; day: PlanDay | null; done?: DoneWorkout[]; override: { id: string; source: 'ai' | 'member'; request: string; planDay: PlanDay | null } | null }
 export type GoalKey = 'strength' | 'muscle' | 'fat_loss' | 'endurance' | 'fitness';
 export type ExerciseKind = 'compound' | 'isolation' | 'bodyweight' | 'cardio' | 'conditioning' | 'mobility';
 export interface Exercise { id: string; name: string; muscleGroup: string; equipment: string; instructions: string; defaultVideoId: string | null; kind?: ExerciseKind; ratings?: Record<GoalKey, number>; parts?: string[] }
