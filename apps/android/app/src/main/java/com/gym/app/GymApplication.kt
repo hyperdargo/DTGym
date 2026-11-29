@@ -22,5 +22,6 @@ class GymApplication : Application() {
         offline = OfflineStore(filesDir, api)
         // keep the local water-reminder alarm booked (it survives app updates this way)
         WaterReminder.schedule(this)
+        com.gym.app.wellness.BodyCheckInReminder.schedule(this)
     }
 }

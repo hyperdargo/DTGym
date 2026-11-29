@@ -33,8 +33,11 @@ export function LoginPage() {
         {error && <div className="error" role="alert">{error}</div>}
         <button className="btn primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <p className="small muted" style={{ marginTop: 14 }}>
-        No account yet? Your gym creates it for you. Ask at the front desk or a trainer, or reach us on the <a href={BRAND.discordUrl} target="_blank" rel="noopener noreferrer">DTEmpire Discord</a>.
+      <p className="notice small" style={{ marginTop: 14 }} role="note">
+        <strong>Passwords can't be recovered.</strong> DTGym has no "forgot password" option. If you lose yours, ask your gym admin to set a new one.
+      </p>
+      <p className="small muted">
+        No account yet? <Link to="/signup">Create one</Link>. Questions? Reach us on the <a href={BRAND.discordUrl} target="_blank" rel="noopener noreferrer">DTEmpire Discord</a>.
       </p>
       <p className="small"><Link to="/">← Back to DTGym</Link></p>
     </div>

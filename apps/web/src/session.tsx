@@ -13,7 +13,7 @@ export interface Me {
 export interface AiSettings {
   aiEnabled: boolean;
   chatHistoryEnabled: boolean;
-  consent: { useWorkoutData: boolean; useProfile: boolean; useTrainerNotes: boolean; acceptedNoticeAt: string | null };
+  consent: { useWorkoutData: boolean; useProfile: boolean; useTrainerNotes: boolean; useBodyStats?: boolean; acceptedNoticeAt: string | null };
   motivation: {
     frequency: 'off' | 'low' | 'normal' | 'high';
     personality: 'calm' | 'upbeat' | 'coach' | 'friendly';
@@ -26,6 +26,7 @@ interface SessionApi {
   me: Me | null;
   loading: boolean;
   login(email: string, password: string): Promise<void>;
+  register(input: { name: string; email: string; password: string; acknowledgeNoRecovery: true }): Promise<void>;
   logout(): void;
   refresh(): Promise<void>;
 }
@@ -60,6 +61,11 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
     loading,
     async login(email, password) {
       const res = await api.post<{ token: string; user: Me }>('/api/auth/login', { email, password });
+      api.setToken(res.token);
+      setMe(res.user);
+    },
+    async register(input) {
+      const res = await api.post<{ token: string; user: Me }>('/api/auth/register', input);
       api.setToken(res.token);
       setMe(res.user);
     },

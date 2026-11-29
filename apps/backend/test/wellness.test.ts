@@ -132,7 +132,8 @@ describe('hydration and body weight', () => {
   it('weight log replaces same-day entries and computes BMI from height', async () => {
     const { app, member, auth } = await httpApp();
     const headers = await auth(member);
-    await app.inject({ method: 'PATCH', url: '/api/wellness/prefs', headers, payload: { heightCm: 180 } });
+    await app.inject({ method: 'PUT', url: '/api/body/consent', headers, payload: { on: true } });
+    await app.inject({ method: 'PATCH', url: '/api/body/profile', headers, payload: { heightCm: 180 } });
     await app.inject({ method: 'POST', url: '/api/body', headers, payload: { weightKg: 82 } });
     const body = (await app.inject({ method: 'POST', url: '/api/body', headers, payload: { weightKg: 81 } })).json().data;
     expect(body.logs).toHaveLength(1);

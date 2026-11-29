@@ -10,6 +10,8 @@ import { AppError } from '../../lib/errors.js';
 import { videosForPart } from '../../media/part-videos.js';
 import { describeProposal, parseAdjustRequest, proposeOverride } from '../../wellness/day-override.js';
 import { findPart } from '../../wellness/muscle-parts.js';
+import { proposeBodyAdjustment } from '../../wellness/body-stats.js';
+import { DIET_REFERRAL } from './safety.js';
 
 export interface ChatReply {
   readonly threadId: string | null;
@@ -80,6 +82,18 @@ async function history(ctx: AppContext, thread: ChatThread | null) {
 async function localAnswer(ctx: AppContext, member: User, message: string): Promise<Omit<ChatReply, 'threadId'> | null> {
   const intent = classifyIntent(message);
   if (intent === 'pain') return { content: PAIN_RESPONSE, intent, source: 'safety', exerciseRefs: [], model: null };
+  if (intent === 'diet_safety') return { content: DIET_REFERRAL, intent, source: 'safety', exerciseRefs: [], model: null };
+  if (intent === 'body_adjust') {
+    try {
+      const adj = await proposeBodyAdjustment(ctx, member);
+      const o = adj.override;
+      return { content: adj.message, intent, source: 'recorded', exerciseRefs: await exerciseRefs(ctx, adj.message), model: null,
+        ...(o ? { action: { type: 'day_override', overrideId: o.id, date: o.date, dayName: dayName(o.dayOfWeek), title: o.title } } : {}) };
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      return { content: `${error.message} Then add your goal and weigh in, and I can tune your next workout.`, intent, source: 'recorded', exerciseRefs: [], model: null };
+    }
+  }
   if (intent === 'adjust_day') {
     const request = parseAdjustRequest(message);
     if (request) {

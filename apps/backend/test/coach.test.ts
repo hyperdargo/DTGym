@@ -10,6 +10,8 @@ import { completeWorkout, logSet, startWorkout } from '../src/core/workouts.js';
 import type { AppContext } from '../src/core/context.js';
 import type { User } from '../src/store/types.js';
 import { exerciseId, seeded } from './helpers.js';
+import { logWeight } from '../src/wellness/body.js';
+import { updateWellnessPrefs } from '../src/wellness/hydration.js';
 
 async function doWorkout(ctx: AppContext, member: User, sets: [string, number, number][], pain = false) {
   const session = await startWorkout(ctx, member);
@@ -63,6 +65,29 @@ describe('context minimisation and consent', () => {
     expect(all).not.toContain(member.name);
     expect(all).not.toContain(member.id);
     expect(all).toContain('Keep 2 reps in reserve');
+  });
+
+  it('sends body stats only with both opt-ins, minimal fields, and never sex or for motivation', async () => {
+    const { ctx, member } = await seeded();
+    await updateWellnessPrefs(ctx, member.id, { bodyConsent: true, heightCm: 175, birthYear: 1990, sex: 'female', bodyGoal: 'muscle' });
+    await logWeight(ctx, member, 70);
+    expect(await buildCoachContext(ctx, member, 'chat')).not.toHaveProperty('body');
+    const opted = await ctx.store.users.update(member.id, { aiSettings: { ...member.aiSettings, consent: { ...member.aiSettings.consent, useBodyStats: true } } });
+    const context = await buildCoachContext(ctx, opted, 'chat');
+    expect(context.body).toMatchObject({ goal: 'Build muscle', heightCm: 175, latestWeightKg: 70 });
+    expect(JSON.stringify(context)).not.toContain('female');
+    expect(await buildCoachContext(ctx, opted, 'motivation')).not.toHaveProperty('body');
+  });
+});
+
+describe('body-aware intents', () => {
+  it('routes crash-diet requests to a referral and body tuning to the deterministic proposal', () => {
+    expect(classifyIntent('how do I lose 10 kg in 2 weeks')).toBe('diet_safety');
+    expect(classifyIntent('should I skip meals to cut faster')).toBe('diet_safety');
+    expect(classifyIntent('can I eat only 800 calories a day')).toBe('diet_safety');
+    expect(classifyIntent('adjust my workout for my weight and age')).toBe('body_adjust');
+    expect(classifyIntent('tune my plan to my goal')).toBe('body_adjust');
+    expect(classifyIntent('what should I eat after training')).toBe('general');
   });
 });
 

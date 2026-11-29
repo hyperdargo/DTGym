@@ -25,6 +25,7 @@ fun HomeScreen(api: ApiClient, onCoach: () -> Unit, onWorkout: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Today", style = MaterialTheme.typography.headlineSmall)
+        BodyCheckInCard(api)
         GymTimerCard(api)
         LoadView(today.state) { t ->
             Section(t.title?.let { "${t.dayName}: $it" } ?: "${t.dayName}: rest day") {

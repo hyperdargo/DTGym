@@ -3,11 +3,13 @@ import { todaysWorkout, type TodayWorkout } from '../../core/schedule.js';
 import type { User } from '../../store/types.js';
 import type { ChatMessageIn } from '../provider/openai-client.js';
 import { buildCoachContext } from './context.js';
-import { detectsPainOrInjury, HEALTHCARE_REFERRAL, SAFETY_SYSTEM_RULES } from './safety.js';
+import { detectsExtremeDiet, detectsPainOrInjury, HEALTHCARE_REFERRAL, SAFETY_SYSTEM_RULES } from './safety.js';
 import { parseAdjustRequest } from '../../wellness/day-override.js';
 import { findPart } from '../../wellness/muscle-parts.js';
 
-export type Intent = 'today_workout' | 'pain' | 'adjust_day' | 'part_video' | 'general';
+export type Intent = 'today_workout' | 'pain' | 'diet_safety' | 'body_adjust' | 'adjust_day' | 'part_video' | 'general';
+
+const BODY_ADJUST_PATTERN = /\b(adjust|tune|update|change|adapt|fit|base[d]?)\b.*\b(workouts?|plan|training|routine)\b.*\b(weight|age|height|body|goal|stats)\b|\b(for|to) my (weight|age|height|body|goal)\b/i;
 
 const TODAY_PATTERN = /(what|which).*(train|workout|do|exercise).*(today|now)|today'?s (workout|session|plan)|workout (for )?today/i;
 
@@ -15,6 +17,8 @@ const VIDEO_PATTERN = /\b(videos?|demo|tutorial|shorts?|show me|how (do|to|shoul
 
 export function classifyIntent(text: string): Intent {
   if (detectsPainOrInjury(text)) return 'pain';
+  if (detectsExtremeDiet(text)) return 'diet_safety';
+  if (BODY_ADJUST_PATTERN.test(text)) return 'body_adjust';
   if (parseAdjustRequest(text)) return 'adjust_day';
   if (VIDEO_PATTERN.test(text) && findPart(text)) return 'part_video';
   if (TODAY_PATTERN.test(text)) return 'today_workout';

@@ -19,7 +19,7 @@ export const AI_PRIVACY_NOTICE = {
   text: [
     'The AI coach runs on our servers and sends requests to an external AI provider.',
     'We only send the minimum needed for each request, and never your name, email or account ids.',
-    'Workout history, profile details (goals, experience, equipment) and trainer notes are only shared if you turn them on below.',
+    'Workout history, profile details (goals, experience, equipment), body stats (age, height, weight trend, goal) and trainer notes are only shared if you turn them on below.',
     'You can switch the AI coach off, disable chat history, or delete your conversations at any time.',
     'AI suggestions never change your plan automatically — you or your trainer must approve them.',
   ],
@@ -28,7 +28,7 @@ export const AI_PRIVACY_NOTICE = {
 const settingsSchema = z.object({
   aiEnabled: z.boolean().optional(),
   chatHistoryEnabled: z.boolean().optional(),
-  consent: z.object({ useWorkoutData: z.boolean(), useProfile: z.boolean(), useTrainerNotes: z.boolean() }).partial().optional(),
+  consent: z.object({ useWorkoutData: z.boolean(), useProfile: z.boolean(), useTrainerNotes: z.boolean(), useBodyStats: z.boolean() }).partial().optional(),
   acceptNotice: z.boolean().optional(),
   motivation: z.object({
     frequency: z.enum(['off', 'low', 'normal', 'high']),

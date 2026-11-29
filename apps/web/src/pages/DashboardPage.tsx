@@ -5,6 +5,7 @@ import { CoachLink } from '../components/CoachLink';
 import { useAsync } from '../components/useAsync';
 import { useSession } from '../session';
 import { GymTimerCard, OverrideBanner, WaterCard } from '../components/Wellness';
+import { BodyCheckInCard } from '../components/BodyStats';
 
 interface Motivation { delivered: boolean; message?: { text: string; source: 'ai' | 'template' }; reason?: string }
 interface Progress { recorded: { sessions: number; plannedSessions: number; consistencyPct: number | null; totalVolumeKg: number } }
@@ -59,6 +60,7 @@ export function DashboardPage() {
             </div>
           ) : <p className="muted">Loading…</p>}
         </section>
+        <BodyCheckInCard />
         <GymTimerCard />
         <WaterCard />
         <section className="card">

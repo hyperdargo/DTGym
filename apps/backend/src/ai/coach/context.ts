@@ -1,3 +1,4 @@
+import { aiBodyContext } from '../../wellness/body-stats.js';
 import type { AppContext } from '../../core/context.js';
 import { activePlan, completedSessions, todaysWorkout } from '../../core/schedule.js';
 import type { Exercise, User } from '../../store/types.js';
@@ -49,6 +50,11 @@ export async function buildCoachContext(ctx: AppContext, member: User, purpose: 
     if (purpose !== 'motivation') context.strength = strengthSnapshot(sessions, exercises);
   } else {
     context.note = 'Member has not consented to sharing workout history with the AI coach.';
+  }
+  // Body stats: separate opt-in, minimal fields, never for motivation messages.
+  if (purpose !== 'motivation') {
+    const body = await aiBodyContext(ctx, member);
+    if (body) context.body = body;
   }
   return context;
 }

@@ -117,6 +117,12 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
     suspend fun visits(): VisitSummary = Parse.visits(get("/api/visits/summary") as JSONObject)
     suspend fun checkIn(): VisitSummary = Parse.visits(post("/api/visits/check-in") as JSONObject)
     suspend fun checkOut(): VisitSummary = Parse.visits(post("/api/visits/check-out") as JSONObject)
+    suspend fun bodyCheckIn(): BodyCheckIn = Parse.bodyCheckIn(get("/api/body") as JSONObject)
+    suspend fun logWeight(kg: Double): Pair<BodyCheckIn, BodyAdjustmentOffer?> {
+        val o = post("/api/body", JSONObject().put("weightKg", kg)) as JSONObject
+        return Parse.bodyCheckIn(o) to Parse.bodyAdjustment(o.optJSONObject("adjustment"))
+    }
+    suspend fun snoozeCheckIn(): BodyCheckIn = Parse.bodyCheckIn(post("/api/body/check-in/snooze") as JSONObject)
     suspend fun applyDayOverride(id: String) { post("/api/coach/day-overrides/$id/apply") }
     suspend fun dismissDayOverride(id: String) { post("/api/coach/day-overrides/$id/dismiss") }
 

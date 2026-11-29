@@ -5,7 +5,7 @@ import { api, type ChatAction } from '../api';
 
 type Status = 'idle' | 'busy' | 'applied' | 'dismissed' | 'error';
 
-function DayOverrideAction({ action }: { readonly action: Extract<ChatAction, { type: 'day_override' }> }) {
+export function DayOverrideAction({ action }: { readonly action: Extract<ChatAction, { type: 'day_override' }> }) {
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
   const run = async (verb: 'apply' | 'dismiss') => {

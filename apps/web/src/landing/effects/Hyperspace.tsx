@@ -78,6 +78,7 @@ export function Hyperspace() {
         <h2 id="hy-title" className="lp-display">Ready when<br />you are.</h2>
         <div className="hy-actions">
           <Link className="lp-btn lp-btn-primary" to="/login" onPointerEnter={boost(true)} onPointerLeave={boost(false)} onFocus={boost(true)} onBlur={boost(false)}>Sign in to DTGym</Link>
+          <Link className="lp-btn" to="/signup">Create an account</Link>
           <a className="lp-btn" href={APK_URL} download>Get the Android app</a>
         </div>
         <div className="hy-foot">

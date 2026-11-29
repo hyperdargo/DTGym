@@ -346,6 +346,12 @@ model WellnessPrefs {
   reminderStart    String
   reminderEnd      String
   heightCm         Float?
+  bodyConsent         Boolean @default(false)
+  bodyConsentAt       String?
+  birthYear           Int?
+  sex                 String?
+  bodyGoal            String?
+  checkInSnoozedUntil String?
 }
 
 model GymVisit {

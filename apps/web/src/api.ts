@@ -22,7 +22,7 @@ export type ChatAction =
   | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] };
 export interface ChatReply { threadId: string | null; content: string; intent: string; source: 'recorded' | 'ai' | 'safety'; exerciseRefs: { id: string; name: string }[]; model: { requested: string; served: string | null; fallback: boolean } | null; action?: ChatAction | null }
 
-export interface WellnessPrefs { waterGoalMl: number; remindersOn: boolean; reminderEveryMin: number; reminderStart: string; reminderEnd: string; heightCm: number | null }
+export interface WellnessPrefs { waterGoalMl: number; remindersOn: boolean; reminderEveryMin: number; reminderStart: string; reminderEnd: string }
 export interface WaterDay { date: string; totalMl: number; goalMl: number; percent: number; glasses: number; glassesGoal: number; logs: { id: string; ml: number; at: string }[]; prefs: WellnessPrefs; nextReminderAt: string | null }
 export interface VisitSummary {
   active: { id: string; checkInAt: string; elapsedSec: number } | null;
@@ -31,6 +31,10 @@ export interface VisitSummary {
   calendar: { date: string; minutes: number; visited: boolean; restDay: boolean }[];
   recent: { id: string; checkInAt: string; checkOutAt: string | null; minutes: number; autoClosed: boolean }[];
 }
-export interface BodySummary { logs: { id: string; date: string; weightKg: number }[]; latest: { weightKg: number; date: string } | null; changeKg: number | null; heightCm: number | null; bmi: { value: number; category: string } | null; note: string }
+export type BodyGoal = 'strength' | 'muscle' | 'fat_loss' | 'fitness' | 'endurance';
+export interface BodyProfile { consent: boolean; consentAt: string | null; heightCm: number | null; birthYear: number | null; age: number | null; sex: 'female' | 'male' | 'other' | null; goal: BodyGoal | null }
+export interface CheckIn { consent: boolean; due: boolean; notifyNow: boolean; lastDate: string | null; daysSince: number | null; nextDue: string; prompt: string; careNote: string }
+export interface BodyAdjustment { override: DayOverride | null; message: string; reasons: string[]; careNotes: string[] }
+export interface BodySummary { logs: { id: string; date: string; weightKg: number }[]; latest: { weightKg: number; date: string } | null; changeKg: number | null; heightCm: number | null; bmi: { value: number; category: string } | null; note: string; profile: BodyProfile; trendKgPerWeek: number | null; careNote: string; checkIn: CheckIn; adjustment?: BodyAdjustment | null }
 export interface DayOverride { id: string; date: string; dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[]; status: 'proposed' | 'active' | 'dismissed'; request: string }
 export interface PartVideos { part: { key: string; label: string }; videos: { youtubeId: string; title: string; channelTitle: string; source: string }[]; searchEnabled: boolean }

@@ -40,6 +40,18 @@ export function MembersPage() {
     await api.patch(`/api/admin/members/${m.id}/ai`, { aiBlocked: !m.aiBlocked });
     void members.reload();
   };
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  // Members can't recover passwords themselves; the gym admin sets a new one and tells them in person.
+  const resetPassword = async (m: Person) => {
+    const pw = window.prompt(`New password for ${m.name} (at least 10 characters). Give it to them in person.`);
+    if (!pw) return;
+    try {
+      await api.post(`/api/users/${m.id}/password`, { password: pw });
+      setResetMsg(`Password updated for ${m.name}.`);
+    } catch (e) {
+      setResetMsg(e instanceof Error ? e.message : 'Could not reset the password.');
+    }
+  };
   const trainerName = (id: string | null) => trainers.data?.find((t) => t.id === id)?.name ?? '—';
   return (
     <>
@@ -47,12 +59,14 @@ export function MembersPage() {
       <AddPerson role="MEMBER" trainers={trainers.data ?? []} onAdded={() => void members.reload()} />
       <div className="card">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Trainer</th><th>AI coach</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Trainer</th><th>AI coach</th><th>Password</th></tr></thead>
           <tbody>{(members.data ?? []).map((m) => (
             <tr key={m.id}><td>{m.name}</td><td>{m.email}</td><td>{trainerName(m.trainerId)}</td>
-              <td><button className="btn small" onClick={() => toggleAi(m)}>{m.aiBlocked ? 'Disabled — enable' : 'Enabled — disable'}</button></td></tr>
+              <td><button className="btn small" onClick={() => toggleAi(m)}>{m.aiBlocked ? 'Disabled — enable' : 'Enabled — disable'}</button></td>
+              <td><button className="btn small" onClick={() => resetPassword(m)}>Set new password</button></td></tr>
           ))}</tbody>
         </table>
+        {resetMsg && <p className="small" role="status">{resetMsg}</p>}
       </div>
     </>
   );

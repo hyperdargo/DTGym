@@ -6,7 +6,7 @@ import type { AiMemberSettings, MemberProfile, Role, User } from '../store/types
 export const DEFAULT_AI_SETTINGS: AiMemberSettings = {
   aiEnabled: true,
   // Privacy by default: nothing personal is shared with the AI until the member opts in.
-  consent: { useWorkoutData: false, useProfile: false, useTrainerNotes: false, acceptedNoticeAt: null },
+  consent: { useWorkoutData: false, useProfile: false, useTrainerNotes: false, useBodyStats: false, acceptedNoticeAt: null },
   chatHistoryEnabled: true,
   motivation: {
     frequency: 'normal',

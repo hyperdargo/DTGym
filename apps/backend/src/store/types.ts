@@ -27,6 +27,8 @@ export interface AiMemberSettings {
     readonly useWorkoutData: boolean;
     readonly useProfile: boolean;
     readonly useTrainerNotes: boolean;
+    /** Share age, height, weight trend and goal with the AI. Absent on older records = false. */
+    readonly useBodyStats?: boolean;
     readonly acceptedNoticeAt: string | null;
   };
   readonly chatHistoryEnabled: boolean;

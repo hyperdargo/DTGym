@@ -8,6 +8,7 @@ import { ExerciseDetailPage } from './pages/ExerciseDetailPage';
 import { ExercisesPage } from './pages/ExercisesPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
 import { MusicPage } from './pages/MusicPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProgressPage } from './pages/ProgressPage';
@@ -36,6 +37,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Suspense fallback={<div className="landing-boot" />}><LandingPage /></Suspense>} />
         <Route path="/login" element={<><LoginPage /><DTEmpireWatermark /></>} />
+        <Route path="/signup" element={<><SignupPage /><DTEmpireWatermark /></>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -64,6 +66,7 @@ export function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/health" element={<HealthPage />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/signup" element={<Navigate to="/" replace />} />
           <Route path="/welcome" element={<Suspense fallback={<div className="landing-boot" />}><LandingPage /></Suspense>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

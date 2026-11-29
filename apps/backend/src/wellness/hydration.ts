@@ -6,11 +6,14 @@ import { newId } from '../lib/crypto.js';
 import { notFound } from '../lib/errors.js';
 import type { WaterLog, WellnessPrefs } from '../store/wellness-types.js';
 
-export const DEFAULT_WELLNESS = { waterGoalMl: 3000, remindersOn: true, reminderEveryMin: 90, reminderStart: '08:00', reminderEnd: '21:00', heightCm: null } as const;
+export const DEFAULT_WELLNESS = { waterGoalMl: 3000, remindersOn: true, reminderEveryMin: 90, reminderStart: '08:00', reminderEnd: '21:00', heightCm: null,
+  bodyConsent: false, bodyConsentAt: null, birthYear: null, sex: null, bodyGoal: null, checkInSnoozedUntil: null } as const;
 export const GLASS_ML = 250;
 
 export async function getWellnessPrefs(ctx: AppContext, memberId: string): Promise<WellnessPrefs> {
-  return (await ctx.store.wellnessPrefs.get(memberId)) ?? { id: memberId, ...DEFAULT_WELLNESS };
+  // older rows predate the body-stats columns; defaults fill the gaps
+  const row = await ctx.store.wellnessPrefs.get(memberId);
+  return { ...DEFAULT_WELLNESS, ...row, id: memberId };
 }
 
 export async function updateWellnessPrefs(ctx: AppContext, memberId: string, patch: Partial<Omit<WellnessPrefs, 'id'>>): Promise<WellnessPrefs> {

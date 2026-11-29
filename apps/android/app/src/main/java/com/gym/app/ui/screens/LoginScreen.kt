@@ -57,5 +57,9 @@ fun LoginScreen(api: ApiClient, onSignedIn: () -> Unit) {
                 }
             },
         ) { Text(if (busy) "Signing in…" else "Sign in") }
+        Text(
+            "No account? Create one on the DTGym website. Passwords can't be recovered: there is no \"forgot password\" option, so keep yours safe. If you lose it, your gym admin can set a new one.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

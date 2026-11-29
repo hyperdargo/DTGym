@@ -10,6 +10,7 @@ import { bodySummary, logWeight } from '../wellness/body.js';
 import { applyOverride, dismissOverride, upcomingOverrides } from '../wellness/day-override.js';
 import { logWater, removeWater, updateWellnessPrefs, waterToday, waterWeek } from '../wellness/hydration.js';
 import { checkIn, checkOut, visitSummary } from '../wellness/visits.js';
+import { bodyFacts, CARE_NOTE, checkInStatus, deleteBodyData, profileView, proposeBodyAdjustment, requireBodyConsent, setBodyConsent, snoozeCheckIn } from '../wellness/body-stats.js';
 
 const ok = <T>(data: T) => ({ success: true, data });
 const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
@@ -20,7 +21,13 @@ const prefsSchema = z.object({
   reminderEveryMin: z.number().int().min(15).max(480),
   reminderStart: HHMM,
   reminderEnd: HHMM,
+}).partial();
+
+const bodyProfileSchema = z.object({
   heightCm: z.number().min(100).max(250).nullable(),
+  birthYear: z.number().int().min(1920).max(2015).nullable(),
+  sex: z.enum(['female', 'male', 'other']).nullable(),
+  goal: z.enum(['strength', 'muscle', 'fat_loss', 'fitness', 'endurance']).nullable(),
 }).partial();
 
 export function registerWellnessRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -60,13 +67,44 @@ export function registerWellnessRoutes(app: FastifyInstance, ctx: AppContext): v
   });
 
   // ---- Body weight
-  app.get('/api/body', async (req) => ok(await bodySummary(ctx, (await member(req)).id)));
+  // Opt-in: nothing is stored or shown until the member turns body tracking on, and turning it off
+  // deletes every weight entry and profile field.
+  const bodyView = async (actor: Actor) => {
+    const f = await bodyFacts(ctx, actor);
+    const summary = f.prefs.bodyConsent ? await bodySummary(ctx, actor.id) : { logs: [], latest: null, changeKg: null, heightCm: null, bmi: null, note: '' };
+    return { ...summary, profile: profileView(f.prefs, ctx.now()), trendKgPerWeek: f.prefs.bodyConsent ? f.trendKgPerWeek : null, careNote: CARE_NOTE, checkIn: await checkInStatus(ctx, actor) };
+  };
+  app.get('/api/body', async (req) => ok(await bodyView(await member(req))));
   app.post('/api/body', async (req) => {
     const actor = await member(req);
-    const body = parse(z.object({ weightKg: z.number().min(25).max(350) }), req.body);
+    await requireBodyConsent(ctx, actor.id);
+    const body = parse(z.object({ weightKg: z.number().min(25).max(350), tune: z.boolean().optional() }), req.body);
     await logWeight(ctx, actor, body.weightKg);
-    return ok(await bodySummary(ctx, actor.id));
+    await updateWellnessPrefs(ctx, actor.id, { checkInSnoozedUntil: null });
+    const adjustment = body.tune === false ? null : await proposeBodyAdjustment(ctx, actor);
+    return ok({ ...(await bodyView(actor)), adjustment });
   });
+  app.put('/api/body/consent', async (req) => {
+    const actor = await member(req);
+    const body = parse(z.object({ on: z.boolean() }), req.body);
+    await setBodyConsent(ctx, actor.id, body.on);
+    return ok(await bodyView(actor));
+  });
+  app.patch('/api/body/profile', async (req) => {
+    const actor = await member(req);
+    await requireBodyConsent(ctx, actor.id);
+    const { goal, ...rest } = parse(bodyProfileSchema, req.body);
+    await updateWellnessPrefs(ctx, actor.id, { ...rest, ...(goal !== undefined ? { bodyGoal: goal } : {}) });
+    return ok(await bodyView(actor));
+  });
+  app.delete('/api/body', async (req) => {
+    const actor = await member(req);
+    await deleteBodyData(ctx, actor.id);
+    return ok(await bodyView(actor));
+  });
+  app.get('/api/body/check-in', async (req) => ok(await checkInStatus(ctx, await member(req))));
+  app.post('/api/body/check-in/snooze', async (req) => ok(await snoozeCheckIn(ctx, await member(req))));
+  app.post('/api/body/adjust', async (req) => ok(await proposeBodyAdjustment(ctx, await member(req))));
 
   // ---- Member-confirmed day changes (trainer plan untouched)
   app.get('/api/coach/day-overrides', async (req) => {

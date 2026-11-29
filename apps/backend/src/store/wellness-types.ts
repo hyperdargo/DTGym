@@ -36,7 +36,17 @@ export interface WellnessPrefs {
   readonly reminderStart: string; // HH:MM
   readonly reminderEnd: string; // HH:MM
   readonly heightCm: number | null;
+  // Body stats are private and opt-in: nothing below is stored or used until bodyConsent is true.
+  readonly bodyConsent: boolean;
+  readonly bodyConsentAt: string | null;
+  readonly birthYear: number | null;
+  readonly sex: BodySex | null;
+  readonly bodyGoal: BodyGoal | null;
+  readonly checkInSnoozedUntil: string | null; // YYYY-MM-DD
 }
+
+export type BodySex = 'female' | 'male' | 'other';
+export type BodyGoal = 'strength' | 'muscle' | 'fat_loss' | 'fitness' | 'endurance';
 
 export interface GymVisit {
   readonly id: string;

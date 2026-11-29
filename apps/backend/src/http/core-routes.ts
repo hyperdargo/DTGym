@@ -7,8 +7,8 @@ import { activePlan, todaysWorkout } from '../core/schedule.js';
 import { createUser, publicUser } from '../core/users.js';
 import { completeWorkout, logSet, startWorkout } from '../core/workouts.js';
 import { summarizeWorkout } from '../ai/coach/summary.js';
-import { newId, verifyPassword } from '../lib/crypto.js';
-import { notFound, unauthorized } from '../lib/errors.js';
+import { hashPassword, newId, verifyPassword } from '../lib/crypto.js';
+import { badRequest, forbidden, notFound, unauthorized } from '../lib/errors.js';
 import { parse } from '../lib/validate.js';
 import { workoutMusicOffer } from '../music/music-service.js';
 
@@ -28,6 +28,37 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
     const user = await ctx.store.users.findOne({ email: body.email.toLowerCase() });
     if (!user || !(await verifyPassword(body.password, user.passwordHash))) throw unauthorized('Email or password is incorrect.');
     return ok({ token: await issueToken(ctx, user), user: publicUser(user) });
+  });
+
+  // Open signup (members only). There is no password recovery by design, so the member must
+  // confirm they understand that before the account is created.
+  app.get('/api/auth/signup-info', async () => ok({ enabled: ctx.env.SIGNUP_ENABLED, recovery: false, minPasswordLength: 10 }));
+  app.post('/api/auth/register', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (req) => {
+    if (!ctx.env.SIGNUP_ENABLED) throw forbidden('Sign-up is closed. Ask your gym for an account.');
+    const body = parse(z.object({
+      name: z.string().trim().min(1).max(120),
+      email: z.string().trim().email().max(200),
+      password: z.string().min(10, 'Use at least 10 characters.').max(200),
+      acknowledgeNoRecovery: z.literal(true, { message: 'Please confirm you understand the password cannot be recovered.' }),
+    }), req.body);
+    const gyms = (await ctx.store.gyms.find()).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const gym = ctx.env.SIGNUP_GYM_ID ? gyms.find((g) => g.id === ctx.env.SIGNUP_GYM_ID) : gyms[0];
+    if (!gym) throw badRequest('Sign-up is not available yet.');
+    const user = await createUser(ctx, { gymId: gym.id, email: body.email, password: body.password, name: body.name, role: 'MEMBER' });
+    return ok({ token: await issueToken(ctx, user), user: publicUser(user) });
+  });
+
+  // Gym admins can set a new password for a member or trainer in their gym (the only "recovery").
+  app.post('/api/users/:id/password', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const actor = await actorFrom(ctx, req);
+    requireRole(actor, ['GYM_ADMIN', 'SUPER_ADMIN']);
+    const target = await ctx.store.users.get((req.params as { id: string }).id);
+    if (!target) throw notFound('User');
+    assertSameGym(actor, target.gymId);
+    if (target.role === 'SUPER_ADMIN' || (target.role === 'GYM_ADMIN' && actor.role !== 'SUPER_ADMIN') || target.id === actor.id) throw forbidden('You can reset passwords for members and trainers only.');
+    const body = parse(z.object({ password: z.string().min(10, 'Use at least 10 characters.').max(200) }), req.body);
+    await ctx.store.users.update(target.id, { passwordHash: await hashPassword(body.password) });
+    return ok({ reset: true });
   });
 
   app.get('/api/me', async (req) => {

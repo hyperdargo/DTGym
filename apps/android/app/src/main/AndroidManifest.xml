@@ -49,5 +49,11 @@
                 <action android:name="com.gym.app.WATER_REMINDER" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".wellness.BodyCheckInReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.gym.app.BODY_CHECKIN" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

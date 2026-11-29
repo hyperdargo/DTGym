@@ -47,6 +47,21 @@ data class WaterToday(
     val end: String,
 )
 
+/** Weekly body check-in state from GET /api/body. Null quiet hours = none set. */
+data class BodyCheckIn(
+    val consent: Boolean,
+    val due: Boolean,
+    val nextDue: java.time.LocalDate?,
+    val quietStart: String?,
+    val quietEnd: String?,
+    val prompt: String,
+    val careNote: String,
+    val latestKg: Double?,
+)
+
+/** Result of a weigh-in: the coach's message and, if it tuned a day, a one-tap offer. */
+data class BodyAdjustmentOffer(val message: String, val offer: DayOverrideOffer?)
+
 data class VisitSummary(val activeSince: java.time.Instant?, val todayMinutes: Int, val weekMinutes: Int, val totalHours: Double, val streak: Int, val bestStreak: Int)
 
 internal fun JSONObject.optStringOrNull(key: String): String? = if (!has(key) || isNull(key)) null else optString(key)
@@ -119,4 +134,30 @@ object Parse {
         o.optJSONObject("streak")?.optInt("current") ?: o.optInt("streak"),
         o.optJSONObject("streak")?.optInt("best") ?: 0,
     )
+
+    fun bodyCheckIn(o: JSONObject): BodyCheckIn {
+        val c = o.optJSONObject("checkIn") ?: o
+        val quiet = c.optJSONObject("quietHours")
+        return BodyCheckIn(
+            c.optBoolean("consent"), c.optBoolean("due"),
+            c.optStringOrNull("nextDue")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() },
+            quiet?.optStringOrNull("start"), quiet?.optStringOrNull("end"),
+            c.optString("prompt", "Weekly check-in: what do you weigh today?"),
+            o.optString("careNote", c.optString("careNote")),
+            o.optJSONObject("latest")?.optDouble("weightKg"),
+        )
+    }
+
+    /** Coach markdown to plain text for a Compose Text. */
+    internal fun plain(md: String): String = md.replace("**", "").replace(Regex("(?m)^> ?"), "").replace(Regex("_\\((.*?)\\)_"), "($1)")
+
+    fun bodyAdjustment(o: JSONObject?): BodyAdjustmentOffer? {
+        if (o == null) return null
+        val ov = o.optJSONObject("override")
+        val offer = ov?.let {
+            val day = runCatching { java.time.LocalDate.parse(it.getString("date")).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) }.getOrDefault("")
+            DayOverrideOffer(it.getString("id"), day, it.optString("title"))
+        }
+        return BodyAdjustmentOffer(plain(o.optString("message")), offer)
+    }
 }

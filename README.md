@@ -6,6 +6,8 @@ A gym platform with an AI coach, from [DTEmpire](https://discord.gg/gst4RyQPxx).
 - **Gym timer and streak.** Members check in and out and see live session time, hours per week and month, and a 28-day calendar. Rest days on the plan never break the streak.
 - **Water.** One-tap glasses and a daily goal. Reminders come from the browser, or on Android from local alarms that work offline.
 - **Videos per muscle part.** Examples are upper chest, rear delts and glutes. Trainer-picked clips (YouTube Shorts work) come first, then a cached, quota-aware search on the backend. Videos play in the official YouTube player only.
+- **Weekly body check-in (opt-in).** Members can add height, birth year, goal and optional sex, and log their weight once a week. The coach then proposes a tuned next workout (sets and reps only) that applies after one tap. It never gives diet or calorie targets, and it refers fast weight changes or a low BMI to a professional. Turning it off deletes the data. The AI sees body stats only with a second opt-in, and never sees sex.
+- **Open signup, no password recovery.** Anyone can create a member account at `/signup`, after confirming that passwords can't be recovered. A gym admin can set a new password from the admin Members page. Turn signup off with `SIGNUP_ENABLED=false`.
 - **Music.** Gym-library playlists with background playback on Android (Media3).
 - **Landing page.** Ten interactive WebGL, canvas and CSS effects. Each one has a static fallback for reduced motion or no WebGL, and WebGL contexts are created only while their section is near the screen.
 

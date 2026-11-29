@@ -19,6 +19,9 @@ const envSchema = z.object({
   STORAGE_DIR: z.string().default('./storage'),
   CORS_ORIGINS: csv,
   HEALTH_CHECK_INTERVAL_MIN: z.coerce.number().int().positive().default(15),
+  // Open member self-signup. Members join SIGNUP_GYM_ID, or the oldest gym when it is empty.
+  SIGNUP_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  SIGNUP_GYM_ID: z.string().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;

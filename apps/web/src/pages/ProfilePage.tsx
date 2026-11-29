@@ -59,6 +59,7 @@ export function ProfilePage() {
             <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useWorkoutData} onChange={(e) => save({ consent: { useWorkoutData: e.target.checked }, acceptNotice: true })} /> Share workout history</label>
             <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useProfile} onChange={(e) => save({ consent: { useProfile: e.target.checked }, acceptNotice: true })} /> Share goals, experience &amp; equipment</label>
             <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useTrainerNotes} onChange={(e) => save({ consent: { useTrainerNotes: e.target.checked }, acceptNotice: true })} /> Share trainer instructions</label>
+            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useBodyStats ?? false} onChange={(e) => save({ consent: { useBodyStats: e.target.checked }, acceptNotice: true })} /> Share body stats (age, height, latest weight, goal; never sex)</label>
             {s.consent.acceptedNoticeAt && <p className="small muted">Notice accepted {new Date(s.consent.acceptedNoticeAt).toLocaleDateString()}</p>}
           </section>
           <section className="card stack">
