@@ -165,3 +165,18 @@ describe('the member already logged sets live today', () => {
     expect(sessions[0]!.notes).toMatch(/Saved from the AI coach/);
   });
 });
+
+describe('one workout a day', () => {
+  it('refuses to start a new log once today is saved', async () => {
+    const { app, ctx, admin, auth } = await httpApp();
+    await ensureCatalog(ctx);
+    const headers = await auth(admin);
+    const bench = (await ctx.store.exercises.find()).find((e) => e.name === 'Bench Press')!.id;
+    const date = (await app.inject({ method: 'GET', url: '/api/workouts/today', headers })).json().data.date;
+    const saved = await app.inject({ method: 'POST', url: '/api/workouts/log-completed', headers, payload: { date, minutes: null, title: 'Chest', exercises: [{ exerciseId: bench, sets: 3, reps: 9, weightKg: 5 }] } });
+    expect(saved.statusCode).toBe(200);
+    const start = await app.inject({ method: 'POST', url: '/api/workouts/start', headers, payload: {} });
+    expect(start.statusCode).toBe(409);
+    expect(start.json().error).toMatch(/ask the AI coach to reset today/);
+  });
+});

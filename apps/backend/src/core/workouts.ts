@@ -1,6 +1,6 @@
 import type { Actor } from './access.js';
 import type { AppContext } from './context.js';
-import { todaysWorkout } from './schedule.js';
+import { localDateIn, memberTimezone, todaysWorkout } from './schedule.js';
 import { newId } from '../lib/crypto.js';
 import { conflict, notFound } from '../lib/errors.js';
 import type { WorkoutSession } from '../store/types.js';
@@ -10,6 +10,12 @@ export async function startWorkout(ctx: AppContext, actor: Actor, focusOverride?
   const open = (await ctx.store.sessions.find({ memberId: actor.id })).find((s) => s.completedAt === null);
   if (open) return open; // resume instead of creating a duplicate
   const today = await todaysWorkout(ctx, actor.id, actor.gymId);
+  // One workout a day: once today's is finished, changes go through the coach ("reset today").
+  const tz = await memberTimezone(ctx, actor.gymId);
+  const sessions = await ctx.store.sessions.find({ memberId: actor.id });
+  if (sessions.some((s) => s.completedAt && s.sets.length > 0 && localDateIn(s.startedAt, tz) === today.date)) {
+    throw conflict('Today\'s workout is already saved. To change it, ask the AI coach to reset today.');
+  }
   await checkIn(ctx, actor); // starting a workout starts the gym timer (no-op if already checked in)
   return ctx.store.sessions.insert({
     id: newId(),

@@ -127,7 +127,17 @@ fun WorkoutsScreen(app: GymApplication, state: AppState, onOpenExercise: (String
 
         LoadView(today.state) { t ->
             val session = state.session
-            if (t.exercises.isEmpty() && session == null) {
+            if (t.done.isNotEmpty() && session == null) {
+                // Today is finished: no new logs. Changes go through the coach ("reset today").
+                t.done.forEach { d ->
+                    Section("✓ Done today: ${d.title}") {
+                        Text("${d.sets} sets · ~${d.kcal} kcal", style = MaterialTheme.typography.titleSmall)
+                        if (d.exercises.isNotEmpty()) Text(d.exercises.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                t.tomorrow?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Text("Today is done. To change what's saved, ask the AI coach to reset today.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (t.exercises.isEmpty() && session == null) {
                 Section(if (t.planName == null) "No plan yet" else "${t.dayName}: rest day") {
                     Text(if (t.planName == null) "Build your routine below, or ask the coach." else "Recovery counts too. Light walking or mobility is a good option.")
                     OutlinedButton(enabled = !busy, onClick = { start(t) }) { Text("Log a free workout") }
