@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { openMemberApp } from '../member-app';
-import type { Dashboard, Person, Track } from '../types';
+import type { Dashboard, Person } from '../types';
 import { useAsync } from '../useAsync';
 
 interface MyToday { dayName: string; day: { title: string; focus: string; exercises: unknown[] } | null; planId: string | null }
@@ -16,7 +16,7 @@ const QUICK: [string, string, string][] = [
 export function OverviewPage() {
   const members = useAsync(() => api.get<Person[]>('/api/members'));
   const trainers = useAsync(() => api.get<Person[]>('/api/trainers').catch(() => [] as Person[]));
-  const tracks = useAsync(() => api.get<Track[]>('/api/music/tracks'));
+  const exercises = useAsync(() => api.get<unknown[]>('/api/exercises'));
   const ai = useAsync(() => api.get<Dashboard>('/api/admin/ai/dashboard').catch(() => null));
   const mine = useAsync(() => api.get<MyToday>('/api/workouts/today').catch(() => null));
   const unread = ai.data?.notifications.filter((n) => !n.read) ?? [];
@@ -33,7 +33,7 @@ export function OverviewPage() {
         <div className="stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}>
           <div className="stat"><span className="stat-num">{members.data?.length ?? '—'}</span><span className="stat-label">members</span></div>
           <div className="stat"><span className="stat-num">{trainers.data?.length ?? '—'}</span><span className="stat-label">trainers</span></div>
-          <div className="stat"><span className="stat-num">{tracks.data?.length ?? '—'}</span><span className="stat-label">library tracks</span></div>
+          <div className="stat"><span className="stat-num">{exercises.data?.length ?? '—'}</span><span className="stat-label">exercises</span></div>
           <div className="stat"><span className="stat-num">{ai.data?.usage.requests ?? 0}</span><span className="stat-label">AI requests · {ai.data?.usage.failures ?? 0} failed</span></div>
         </div>
       </section>

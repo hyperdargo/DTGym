@@ -11,7 +11,7 @@ export const FEATURES = [
   { kicker: '03 · Timer', title: 'Every minute in the gym, counted', body: 'Live session timer, weekly hours and a 28-day heat strip.' },
   { kicker: '04 · Water', title: 'Hydration with gentle nudges', body: '3 L default goal, one-tap glasses, reminders on your schedule.' },
   { kicker: '05 · Videos', title: 'Form videos for every muscle part', body: 'Upper chest, rear delts, glutes — trainer-picked demos in the official YouTube player.' },
-  { kicker: '06 · Music', title: 'Your playlist starts with your set', body: 'Gym-library music keeps playing in the background on Android, even offline.' },
+  { kicker: '06 · Library', title: 'Every lift, rated for your goal', body: 'Over a hundred exercises with demo videos and 1–5 ratings for strength, muscle, fat loss and more.' },
 ] as const;
 
 const GAP = 13;

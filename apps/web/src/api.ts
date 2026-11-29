@@ -6,7 +6,11 @@ export const api = createApi(import.meta.env.VITE_API_BASE ?? '');
 export interface PlanExercise { exerciseId: string; sets: number; reps: number; targetWeightKg: number | null; notes: string }
 export interface PlanDay { dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[] }
 export interface Today { date: string; dayName: string; planId: string | null; planName: string | null; day: PlanDay | null; override: { id: string; source: 'ai' | 'member'; request: string; planDay: PlanDay | null } | null }
-export interface Exercise { id: string; name: string; muscleGroup: string; equipment: string; instructions: string; defaultVideoId: string | null }
+export type GoalKey = 'strength' | 'muscle' | 'fat_loss' | 'endurance' | 'fitness';
+export type ExerciseKind = 'compound' | 'isolation' | 'bodyweight' | 'cardio' | 'conditioning' | 'mobility';
+export interface Exercise { id: string; name: string; muscleGroup: string; equipment: string; instructions: string; defaultVideoId: string | null; kind?: ExerciseKind; ratings?: Record<GoalKey, number>; parts?: string[] }
+export interface LoadSuggestion { exerciseId: string; name: string; sets: number; reps: number; weightKg: number | null; action: 'start' | 'increase' | 'hold' | 'deload' | 'more_reps'; reason: string; last: { weightKg: number; reps: number; date: string } | null; sessionsThisMonth: number; monthChangePct: number | null; today: boolean }
+export interface Suggestions { basedOnSessions: number; bodyKg: number; bodyKgMeasured: boolean; suggestions: LoadSuggestion[] }
 export interface LoggedSet { exerciseId: string; weightKg: number; reps: number; at: string }
 export interface Session { id: string; focus: string; startedAt: string; completedAt: string | null; sets: LoggedSet[] }
 export interface Track { id: string; title: string; artist: string; category: string; durationSec: number | null; mimeType: string }

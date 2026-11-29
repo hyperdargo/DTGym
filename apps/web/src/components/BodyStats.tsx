@@ -155,7 +155,7 @@ export function BodyProfileCard({ data, onChange }: { readonly data: BodySummary
 
 /** Small dependency-free SVG line chart of weight entries. */
 export function WeightTrendChart({ logs, trend }: { readonly logs: BodySummary['logs']; readonly trend: number | null }) {
-  if (logs.length < 2) return <p className="muted">Log your weight on two different days to see a chart.</p>;
+  if (logs.length < 2) return <p className="muted small">Log your weight on two different days to see a chart.</p>;
   const w = 560; const h = 160; const pad = 28;
   const ys = logs.map((l) => l.weightKg);
   const lo = Math.floor(Math.min(...ys) - 1); const hi = Math.ceil(Math.max(...ys) + 1);

@@ -66,7 +66,7 @@ export function PhoneFlip() {
       <div className="pf-copy">
         <p className="lp-eyebrow">Android app</p>
         <h2 id="pf-title" className="lp-display">Your gym,<br />in your pocket</h2>
-        <p className="lp-lede">Background music that survives the screen turning off, water reminders that work without signal, and the same coach and workouts as the website.</p>
+        <p className="lp-lede">Your week, set logging with weight suggestions, water reminders that work without signal, and the same coach and workouts as the website.</p>
         <a className="lp-btn lp-btn-primary" href={APK_URL} download>Download the APK</a>
         <ol className="pf-steps">{STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
         <p className="lp-fine">The APK is built by DTGym itself, not from an app store. iPhone? Use the website — it works on any browser.</p>

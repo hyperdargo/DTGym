@@ -7,7 +7,6 @@ import { AiManagementPage } from './pages/AiManagementPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { ExerciseLibraryPage } from './pages/ExerciseLibraryPage';
 import { MembersPage, TrainersPage } from './pages/PeoplePages';
-import { MusicLibraryPage } from './pages/MusicLibraryPage';
 import { NotBuiltPage } from './pages/NotBuiltPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -22,7 +21,7 @@ import { openMemberApp } from './member-app';
 const NAV_GROUPS: { label: string; items: [string, string, boolean?][] }[] = [
   { label: 'Gym', items: [['/', 'Overview'], ['/analytics', 'Analytics'], ['/settings', 'Settings']] },
   { label: 'People', items: [['/members', 'Members'], ['/trainers', 'Trainers']] },
-  { label: 'Training', items: [['/planner', 'Workout planner'], ['/exercises', 'Exercise library'], ['/videos', 'Videos'], ['/music', 'Music library'], ['/ai', 'AI management']] },
+  { label: 'Training', items: [['/planner', 'Workout planner'], ['/exercises', 'Exercise library'], ['/videos', 'Videos'], ['/ai', 'AI management']] },
   { label: 'Business', items: [['/memberships', 'Memberships', true], ['/payments', 'Payments', true], ['/attendance', 'Attendance', true]] },
   { label: 'You', items: [['/account', 'My account']] },
 ];
@@ -88,7 +87,6 @@ function AdminApp() {
           <Route path="/planner" element={<WorkoutPlannerPage />} />
           <Route path="/exercises" element={<ExerciseLibraryPage />} />
           <Route path="/videos" element={<VideoManagementPage />} />
-          <Route path="/music" element={<MusicLibraryPage />} />
           <Route path="/ai" element={<AiManagementPage role={me.role} />} />
           <Route path="/memberships" element={<NotBuiltPage title="Memberships" />} />
           <Route path="/payments" element={<NotBuiltPage title="Payments" />} />

@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DTEmpireWatermark, DTGymLogo } from '@gym/ui-core';
-import { MiniPlayer } from './music/MiniPlayer';
 import { CoachPage } from './pages/CoachPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ExerciseDetailPage } from './pages/ExerciseDetailPage';
@@ -10,7 +9,6 @@ import { ExercisesPage } from './pages/ExercisesPage';
 import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
-import { MusicPage } from './pages/MusicPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProgressPage } from './pages/ProgressPage';
 import { WorkoutsPage } from './pages/WorkoutsPage';
@@ -25,7 +23,6 @@ const NAV = [
   ['/exercises', 'Exercise Library'],
   ['/progress', 'Progress'],
   ['/health', 'Health'],
-  ['/music', 'Music'],
   ['/coach', 'AI Coach'],
   ['/profile', 'Profile'],
 ] as const;
@@ -65,7 +62,6 @@ export function App() {
           <Route path="/exercises" element={<ExercisesPage />} />
           <Route path="/exercises/:id" element={<ExerciseDetailPage />} />
           <Route path="/progress" element={<ProgressPage />} />
-          <Route path="/music" element={<MusicPage />} />
           <Route path="/coach" element={<CoachPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/health" element={<HealthPage />} />
@@ -76,7 +72,6 @@ export function App() {
         </Routes>
         </ErrorBoundary>
       </main>
-      <MiniPlayer />
       <DTEmpireWatermark className="watermark-app" />
     </div>
   );

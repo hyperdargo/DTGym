@@ -8,6 +8,7 @@ import { parse } from '../lib/validate.js';
 import { logWeight } from '../wellness/body.js';
 import { setBodyConsent } from '../wellness/body-stats.js';
 import { updateWellnessPrefs } from '../wellness/hydration.js';
+import { loadSuggestions } from '../wellness/training-insights.js';
 import { applyOwnPlan, experienceFor, proposeWeek, routineFromAnswers, weekView } from '../wellness/routine-service.js';
 
 const ok = <T>(data: T) => ({ success: true, data });
@@ -44,6 +45,11 @@ export function registerRoutineRoutes(app: FastifyInstance, ctx: AppContext): vo
   app.get('/api/workouts/week', async (req) => {
     const actor = await actorFrom(ctx, req);
     return ok(await weekView(ctx, actor));
+  });
+
+  app.get('/api/workouts/suggestions', async (req) => {
+    const actor = await actorFrom(ctx, req);
+    return ok(await loadSuggestions(ctx, actor));
   });
 
   app.post('/api/me/plan', limited, async (req) => {

@@ -1,3 +1,4 @@
+import { withInfo } from '../wellness/exercise-library.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { actorFrom, issueToken } from '../auth/auth.js';
@@ -91,7 +92,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
   app.get('/api/exercises', async (req) => {
     const actor = await actorFrom(ctx, req);
     const all = (await ctx.store.exercises.find()).filter((e) => e.gymId === null || e.gymId === actor.gymId);
-    return ok(all.sort((a, b) => a.name.localeCompare(b.name)));
+    return ok(all.sort((a, b) => a.name.localeCompare(b.name)).map(withInfo));
   });
 
   app.post('/api/exercises', async (req) => {

@@ -2,6 +2,7 @@
 import type { AppContext } from '../core/context.js';
 import { newId } from '../lib/crypto.js';
 import type { Exercise } from '../store/types.js';
+import { exerciseInfo, LIBRARY_ADDITIONS } from './exercise-library.js';
 
 export interface MusclePart {
   readonly key: string;
@@ -80,11 +81,13 @@ export const CATALOG_ADDITIONS: readonly Omit<Exercise, 'id'>[] = [
 /** Adds missing platform exercises by name. Safe to run on every start. */
 export async function ensureCatalog(ctx: AppContext): Promise<number> {
   const existing = new Set((await ctx.store.exercises.find({ gymId: null })).map((e) => e.name));
-  const missing = CATALOG_ADDITIONS.filter((e) => !existing.has(e.name));
+  const missing = [...CATALOG_ADDITIONS, ...LIBRARY_ADDITIONS].filter((e) => !existing.has(e.name));
   for (const e of missing) await ctx.store.exercises.insert({ ...e, id: newId() });
   return missing.length;
 }
 
 export function partsOf(exercise: Pick<Exercise, 'name' | 'muscleGroup'>): readonly string[] {
-  return EXERCISE_PARTS[exercise.name] ?? MUSCLE_PARTS.filter((p) => p.group === exercise.muscleGroup).map((p) => p.key).slice(0, 1);
+  const known = EXERCISE_PARTS[exercise.name] ?? exerciseInfo({ ...exercise, equipment: '' }).parts.filter((k) => partByKey(k));
+  if (known.length > 0) return known;
+  return MUSCLE_PARTS.filter((p) => p.group === exercise.muscleGroup).map((p) => p.key).slice(0, 1);
 }

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { InstallHint } from '../components/InstallHint';
 import { Markdown } from '@gym/ui-core';
 import { api, type Exercise, type Today } from '../api';
 import { CoachLink } from '../components/CoachLink';
@@ -31,6 +32,7 @@ export function DashboardPage() {
         <p className="eyebrow">{dateLabel}</p>
         <h1>Hi {me?.name.split(' ')[0]}</h1>
       </header>
+      <InstallHint />
       {motivation.data?.delivered && motivation.data.message && (
         <aside className="note-band" aria-label="Today’s note">
           <span className={`tag ${motivation.data.message.source === 'ai' ? 'ai' : ''}`}>{motivation.data.message.source === 'ai' ? 'AI coach' : 'Coach'}</span>

@@ -10,7 +10,7 @@ const ITEMS = [
   { tag: 'Timer', title: 'Hours in the gym', body: 'Check in, check out, see the week.' },
   { tag: 'Water', title: 'Drink up', body: 'Glass taps and gentle reminders.' },
   { tag: 'Videos', title: 'Upper chest?', body: 'Form demos per muscle part.' },
-  { tag: 'Music', title: 'Gym playlists', body: 'Background play on Android.' },
+  { tag: 'Library', title: '100+ exercises', body: 'Demo videos and goal ratings.' },
   { tag: 'Progress', title: 'PRs and charts', body: 'Weight, volume and body weight over time.' },
 ] as const;
 

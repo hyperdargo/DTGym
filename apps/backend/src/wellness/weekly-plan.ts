@@ -3,6 +3,7 @@
 // confirms with one tap. Pure parsing (typo-tolerant) + a deterministic builder from the catalog.
 import { dayName } from '../core/schedule.js';
 import type { Exercise, PlanDay, PlanExercise } from '../store/types.js';
+import { exerciseInfo } from './exercise-library.js';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
 const SHORT_DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -186,6 +187,13 @@ const GROUP_TITLE: Readonly<Record<string, string>> = {
 
 export interface BuiltWeek { readonly schedule: PlanDay[]; readonly shortfalls: string[] }
 
+/** Best general-purpose picks first: muscle-building compounds, mobility drills last. */
+function planScore(e: Exercise): number {
+  const info = exerciseInfo(e);
+  if (info.kind === 'mobility') return -1;
+  return info.ratings.muscle * 2 + info.ratings.strength + info.ratings.fitness;
+}
+
 /** Picks N catalog exercises per group per day, rotating so repeated days don't get the same list. */
 export function buildWeek(request: WeeklyRequest, catalog: readonly Exercise[]): BuiltWeek {
   const shortfalls: string[] = [];
@@ -195,7 +203,7 @@ export function buildWeek(request: WeeklyRequest, catalog: readonly Exercise[]):
     if (groups.length === 0) continue; // rest days are simply absent from the schedule
     const exercises: PlanExercise[] = [];
     for (const group of groups) {
-      const pool = catalog.filter((e) => e.muscleGroup === group).sort((a, b) => a.name.localeCompare(b.name));
+      const pool = catalog.filter((e) => e.muscleGroup === group).sort((a, b) => planScore(b) - planScore(a) || a.name.localeCompare(b.name));
       if (pool.length < request.perGroup) shortfalls.push(`${GROUP_TITLE[group] ?? group}: only ${pool.length} exercise${pool.length === 1 ? '' : 's'} in the library`);
       const offset = (used.get(group) ?? 0) * request.perGroup;
       used.set(group, (used.get(group) ?? 0) + 1);

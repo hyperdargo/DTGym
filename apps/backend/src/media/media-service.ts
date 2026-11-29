@@ -1,3 +1,4 @@
+import { withInfo } from '../wellness/exercise-library.js';
 import { assertSameGym, type Actor } from '../core/access.js';
 import type { AppContext } from '../core/context.js';
 import { newId } from '../lib/crypto.js';
@@ -82,7 +83,7 @@ export async function videosForExercise(ctx: AppContext, gymId: string, exercise
   if (!exercise) throw notFound('Exercise');
   const all = (await ctx.store.videos.find({ gymId })).filter((v) => v.exerciseIds.includes(exerciseId));
   const sorted = [...all].sort((a, b) => Number(b.id === exercise.defaultVideoId) - Number(a.id === exercise.defaultVideoId));
-  return { exercise, defaultVideoId: exercise.defaultVideoId, videos: sorted };
+  return { exercise: withInfo(exercise), defaultVideoId: exercise.defaultVideoId, videos: sorted };
 }
 
 export async function videosByMuscleGroup(ctx: AppContext, gymId: string) {
