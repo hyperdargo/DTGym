@@ -8,7 +8,7 @@ import { deleteAllChats, deleteThread, listThreads, sendMessage, streamMessage, 
 import { generateMotivation } from '../ai/coach/motivation.js';
 import { buildProgress } from '../ai/coach/progress.js';
 import { decideRecommendation, generateRecommendations, proposeAlternative } from '../ai/coach/recommendations.js';
-import { AppError, notFound } from '../lib/errors.js';
+import { AppError, forbidden, notFound } from '../lib/errors.js';
 import { parse } from '../lib/validate.js';
 import type { User } from '../store/types.js';
 
@@ -25,17 +25,36 @@ export const AI_PRIVACY_NOTICE = {
   ],
 };
 
+const motivationSchema = z.object({
+  frequency: z.enum(['off', 'low', 'normal', 'high']),
+  personality: z.enum(['calm', 'upbeat', 'coach', 'friendly']),
+  quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).nullable(),
+  notifications: z.object({ morning: z.boolean(), preWorkout: z.boolean(), duringWorkout: z.boolean(), postWorkout: z.boolean(), inactivity: z.boolean() }).partial(),
+}).partial();
+
+/** AI coach behaviour is managed by gym admins; members only control their own privacy. */
+export const adminAiSettingsSchema = z.object({ aiEnabled: z.boolean().optional(), motivation: motivationSchema.optional() });
+
+type ConsentPatch = Partial<Record<'useWorkoutData' | 'useProfile' | 'useTrainerNotes' | 'useBodyStats', boolean>>;
+interface SettingsPatch { aiEnabled?: boolean; chatHistoryEnabled?: boolean; consent?: ConsentPatch; acceptNotice?: boolean; motivation?: z.infer<typeof motivationSchema> }
+
+export function mergeAiSettings(s: User['aiSettings'], body: SettingsPatch, now: Date): User['aiSettings'] {
+  return {
+    aiEnabled: body.aiEnabled ?? s.aiEnabled,
+    chatHistoryEnabled: body.chatHistoryEnabled ?? s.chatHistoryEnabled,
+    consent: { ...s.consent, ...body.consent, acceptedNoticeAt: body.acceptNotice ? now.toISOString() : s.consent.acceptedNoticeAt },
+    motivation: { ...s.motivation, ...body.motivation, notifications: { ...s.motivation.notifications, ...body.motivation?.notifications } },
+  };
+}
+
+const privacyView = (s: User['aiSettings']) => ({ consent: s.consent, chatHistoryEnabled: s.chatHistoryEnabled, managedByGym: true });
+
 const settingsSchema = z.object({
   aiEnabled: z.boolean().optional(),
   chatHistoryEnabled: z.boolean().optional(),
   consent: z.object({ useWorkoutData: z.boolean(), useProfile: z.boolean(), useTrainerNotes: z.boolean(), useBodyStats: z.boolean() }).partial().optional(),
   acceptNotice: z.boolean().optional(),
-  motivation: z.object({
-    frequency: z.enum(['off', 'low', 'normal', 'high']),
-    personality: z.enum(['calm', 'upbeat', 'coach', 'friendly']),
-    quietHours: z.object({ start: z.string().regex(/^\d{2}:\d{2}$/), end: z.string().regex(/^\d{2}:\d{2}$/) }).nullable(),
-    notifications: z.object({ morning: z.boolean(), preWorkout: z.boolean(), duringWorkout: z.boolean(), postWorkout: z.boolean(), inactivity: z.boolean() }).partial(),
-  }).partial().optional(),
+  motivation: motivationSchema.optional(),
 });
 
 const chatSchema = z.object({ threadId: z.string().nullable().default(null), message: z.string().trim().min(1).max(2000) });
@@ -51,21 +70,22 @@ export function registerCoachRoutes(app: FastifyInstance, ctx: AppContext): void
   app.get('/api/coach/privacy-notice', async () => ok(AI_PRIVACY_NOTICE));
   app.get('/api/coach/suggestions', async () => ok(SUGGESTED_QUESTIONS));
 
-  app.get('/api/me/ai-settings', async (req) => ok((await me(req)).aiSettings));
+  // Members see and change only their privacy choices (data sharing, chat history). AI on/off and
+  // motivation behaviour are set by gym admins via /api/admin/members/:id/ai-settings.
+  app.get('/api/me/ai-settings', async (req) => {
+    const user = await me(req);
+    return ok(isStaff(user) ? user.aiSettings : privacyView(user.aiSettings));
+  });
 
   app.patch('/api/me/ai-settings', async (req) => {
     const user = await me(req);
     const body = parse(settingsSchema, req.body);
-    const s = user.aiSettings;
-    const next = {
-      aiEnabled: body.aiEnabled ?? s.aiEnabled,
-      chatHistoryEnabled: body.chatHistoryEnabled ?? s.chatHistoryEnabled,
-      consent: { ...s.consent, ...body.consent, acceptedNoticeAt: body.acceptNotice ? ctx.now().toISOString() : s.consent.acceptedNoticeAt },
-      motivation: { ...s.motivation, ...body.motivation, notifications: { ...s.motivation.notifications, ...body.motivation?.notifications } },
-    };
-    const updated = await ctx.store.users.update(user.id, { aiSettings: next });
+    if (!isStaff(user) && (body.aiEnabled !== undefined || body.motivation !== undefined)) {
+      throw forbidden('AI coach settings are managed by your gym. You can still change your privacy choices.');
+    }
+    const updated = await ctx.store.users.update(user.id, { aiSettings: mergeAiSettings(user.aiSettings, body, ctx.now()) });
     if (body.chatHistoryEnabled === false) await deleteAllChats(ctx, updated);
-    return ok(updated.aiSettings);
+    return ok(isStaff(user) ? updated.aiSettings : privacyView(updated.aiSettings));
   });
 
   app.post('/api/coach/chat', async (req) => {

@@ -31,6 +31,20 @@ interface SessionApi {
   refresh(): Promise<void>;
 }
 
+/** Must match the admin dashboard's createApi token key. */
+export const ADMIN_TOKEN_KEY = 'gym.admin.session';
+
+export const isStaffRole = (role: string | undefined): boolean => role === 'GYM_ADMIN' || role === 'SUPER_ADMIN' || role === 'TRAINER';
+
+/** Opens the admin dashboard already signed in (staff only; same tab, its own session key). */
+export function openAdminDashboard(): void {
+  const token = api.token();
+  if (token) {
+    try { window.sessionStorage.setItem(ADMIN_TOKEN_KEY, token); } catch { /* the dashboard will ask to sign in */ }
+  }
+  window.location.assign('/admin/');
+}
+
 const Ctx = createContext<SessionApi | null>(null);
 export const useSession = (): SessionApi => {
   const v = useContext(Ctx);

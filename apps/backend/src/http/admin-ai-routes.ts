@@ -8,6 +8,7 @@ import { recordEvent } from '../ai/models/events.js';
 import { defaultIapiConfig, getProviderForGym, publicProviderView, setProviderCredential } from '../ai/provider/provider-config.js';
 import { summarizeUsage } from '../ai/provider/usage.js';
 import { forbidden, notFound } from '../lib/errors.js';
+import { adminAiSettingsSchema, mergeAiSettings } from './coach-routes.js';
 import { parse } from '../lib/validate.js';
 import type { AiProviderConfig } from '../store/ai-types.js';
 
@@ -34,10 +35,13 @@ export function registerAdminAiRoutes(app: FastifyInstance, ctx: AppContext): vo
   }
 
   /** Gym admins manage their gym's override; only super admins touch the platform default. */
-  async function provider(actor: Actor, id: string): Promise<AiProviderConfig> {
+  // Read-only checks (test, health, discover) on the platform provider are open to gym admins too:
+  // they never reveal or change the key. Changing it (activate, edit) stays super-admin only.
+  async function provider(actor: Actor, id: string, opts: { readOnlyCheck?: boolean } = {}): Promise<AiProviderConfig> {
     const config = await ctx.store.aiProviders.get(id);
     if (!config) throw notFound('Provider');
-    if (config.gymId === null ? actor.role !== 'SUPER_ADMIN' : config.gymId !== actor.gymId && actor.role !== 'SUPER_ADMIN') throw forbidden();
+    if (actor.role === 'SUPER_ADMIN') return config;
+    if (config.gymId === null ? !opts.readOnlyCheck : config.gymId !== actor.gymId) throw forbidden();
     return config;
   }
 
@@ -106,12 +110,12 @@ export function registerAdminAiRoutes(app: FastifyInstance, ctx: AppContext): vo
   });
 
   app.post('/api/admin/ai/providers/:id/discover', async (req) => {
-    const config = await provider(await admin(req), (req.params as { id: string }).id);
+    const config = await provider(await admin(req), (req.params as { id: string }).id, { readOnlyCheck: true });
     return ok(await discoverModels(ctx, config.id));
   });
 
   app.post('/api/admin/ai/providers/:id/test', async (req) => {
-    const config = await provider(await admin(req), (req.params as { id: string }).id);
+    const config = await provider(await admin(req), (req.params as { id: string }).id, { readOnlyCheck: true });
     const body = parse(z.object({ model: z.string().min(1).optional() }), req.body ?? {});
     return ok(await testModel(ctx, config.id, body.model ?? config.activeModel));
   });
@@ -124,7 +128,7 @@ export function registerAdminAiRoutes(app: FastifyInstance, ctx: AppContext): vo
   });
 
   app.post('/api/admin/ai/providers/:id/health', async (req) => {
-    const config = await provider(await admin(req), (req.params as { id: string }).id);
+    const config = await provider(await admin(req), (req.params as { id: string }).id, { readOnlyCheck: true });
     return ok(publicProviderView(ctx, await runHealthCheck(ctx, config.id)));
   });
 
@@ -143,6 +147,24 @@ export function registerAdminAiRoutes(app: FastifyInstance, ctx: AppContext): vo
     const body = parse(z.object({ aiBlocked: z.boolean() }), req.body);
     const updated = await ctx.store.users.update(member.id, body);
     return ok({ id: updated.id, aiBlocked: updated.aiBlocked });
+  });
+
+  // Per-member AI coach settings (members can't change these themselves).
+  const memberFor = async (req: FastifyRequest) => {
+    const actor = await admin(req);
+    const member = await ctx.store.users.get((req.params as { id: string }).id);
+    if (!member || member.role !== 'MEMBER' || (actor.role !== 'SUPER_ADMIN' && member.gymId !== actor.gymId)) throw notFound('Member');
+    return member;
+  };
+  app.get('/api/admin/members/:id/ai-settings', async (req) => {
+    const member = await memberFor(req);
+    return ok({ ...member.aiSettings, aiBlocked: member.aiBlocked });
+  });
+  app.patch('/api/admin/members/:id/ai-settings', async (req) => {
+    const member = await memberFor(req);
+    const body = parse(adminAiSettingsSchema, req.body);
+    const updated = await ctx.store.users.update(member.id, { aiSettings: mergeAiSettings(member.aiSettings, body, ctx.now()) });
+    return ok({ ...updated.aiSettings, aiBlocked: updated.aiBlocked });
   });
 
   app.post('/api/admin/notifications/:id/read', async (req) => {

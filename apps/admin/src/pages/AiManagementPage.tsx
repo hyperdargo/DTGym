@@ -14,6 +14,8 @@ export function AiManagementPage({ role }: { role: string }) {
   const d = dash.data;
   const p = d?.provider;
   const canEdit = d?.scope === 'gym' || role === 'SUPER_ADMIN';
+  // Testing never reveals or changes the key, so every admin can run checks.
+  const canCheck = role === 'GYM_ADMIN' || role === 'SUPER_ADMIN';
 
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -54,11 +56,11 @@ export function AiManagementPage({ role }: { role: string }) {
             </form>
           )}
           <div className="row">
-            <button className="btn" disabled={busy || !canEdit} onClick={() => act('Connection test', () => api.post(`/api/admin/ai/providers/${p.id}/test`, {}))}>Test connection</button>
-            <button className="btn" disabled={busy || !canEdit} onClick={() => act('Health check', () => api.post(`/api/admin/ai/providers/${p.id}/health`, {}))}>Run health check</button>
-            <button className="btn" disabled={busy || !canEdit} onClick={() => act('Discovery', () => api.post(`/api/admin/ai/providers/${p.id}/discover`, {}))}>Discover models</button>
+            <button className="btn" disabled={busy || !canCheck} onClick={() => act('Connection test', () => api.post(`/api/admin/ai/providers/${p.id}/test`, {}))}>Test connection</button>
+            <button className="btn" disabled={busy || !canCheck} onClick={() => act('Health check', () => api.post(`/api/admin/ai/providers/${p.id}/health`, {}))}>Run health check</button>
+            <button className="btn" disabled={busy || !canCheck} onClick={() => act('Discovery', () => api.post(`/api/admin/ai/providers/${p.id}/discover`, {}))}>Discover models</button>
           </div>
-          {!canEdit && <p className="small muted">The platform provider is managed by a super admin. You can add a gym-specific provider in Settings below.</p>}
+          {!canEdit && <p className="small muted">You can test this provider. Changing its model or key needs a super admin, or add a gym-specific provider in Settings below.</p>}
         </section>
 
         <section className="card stack">
@@ -84,7 +86,7 @@ export function AiManagementPage({ role }: { role: string }) {
                     <td className="small">{typeof m.metadata.context_length === 'number' ? m.metadata.context_length.toLocaleString() : '—'}</td>
                     <td className="small">{m.lastTestOk === null ? '—' : m.lastTestOk ? 'passed' : 'failed'}</td>
                     <td className="row">
-                      <button className="btn small" disabled={busy || !canEdit} onClick={() => act(`Test ${m.modelId}`, () => api.post(`/api/admin/ai/providers/${p.id}/test`, { model: m.modelId }))}>Test</button>
+                      <button className="btn small" disabled={busy || !canCheck} onClick={() => act(`Test ${m.modelId}`, () => api.post(`/api/admin/ai/providers/${p.id}/test`, { model: m.modelId }))}>Test</button>
                       <button className="btn small" disabled={busy || !canEdit || m.modelId === p.activeModel} onClick={() => act(`Activate ${m.modelId}`, () => api.post(`/api/admin/ai/providers/${p.id}/activate`, { model: m.modelId }))}>Activate</button>
                     </td>
                   </tr>

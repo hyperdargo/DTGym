@@ -46,9 +46,11 @@ describe('AI Management page', () => {
     expect(input.value).toBe('');
   });
 
-  it('gym admins cannot act on the platform provider', async () => {
+  it('gym admins can test the platform provider but not change it', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ success: true, data: dashboard({ source: 'server-env', configured: true, editable: false }) }));
     render(<AiManagementPage role="GYM_ADMIN" />);
-    expect(((await screen.findByRole('button', { name: 'Test connection' })) as HTMLButtonElement).disabled).toBe(true);
+    expect(((await screen.findByRole('button', { name: 'Test connection' })) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Run health check' }) as HTMLButtonElement).disabled).toBe(false);
+    for (const b of screen.queryAllByRole('button', { name: 'Activate' })) expect((b as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -112,7 +112,7 @@ describe('maintenance pass', () => {
   it('runs discovery, auto-update, health and media jobs independently', async () => {
     const { ctx } = await setup();
     const reports = await runMaintenance(ctx);
-    expect(reports.map((r) => r.job)).toEqual(['discover:iAPI', 'auto-update:iAPI', 'health:iAPI', 'media-refresh', 'close-stale-visits', 'inactivity-motivation']);
+    expect(reports.map((r) => r.job)).toEqual(['discover:API', 'auto-update:API', 'health:API', 'media-refresh', 'close-stale-visits', 'inactivity-motivation']);
     expect(reports.every((r) => r.ok)).toBe(true);
   });
 });

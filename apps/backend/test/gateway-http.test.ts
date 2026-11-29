@@ -85,8 +85,9 @@ describe('coach HTTP API', () => {
     const { app, member, auth, ctx } = await httpApp();
     const headers = await auth(member);
     await app.inject({ method: 'POST', url: '/api/coach/chat', headers, payload: { message: 'hello coach' } });
-    const patched = await app.inject({ method: 'PATCH', url: '/api/me/ai-settings', headers, payload: { chatHistoryEnabled: false, motivation: { personality: 'calm', notifications: { morning: false } } } });
-    expect(patched.json().data).toMatchObject({ chatHistoryEnabled: false, motivation: { personality: 'calm', notifications: { morning: false, preWorkout: true } } });
+    const patched = await app.inject({ method: 'PATCH', url: '/api/me/ai-settings', headers, payload: { chatHistoryEnabled: false } });
+    expect(patched.json().data).toMatchObject({ chatHistoryEnabled: false, managedByGym: true });
+    expect(patched.json().data).not.toHaveProperty('motivation');
     expect(await ctx.store.chatThreads.find()).toHaveLength(0);
     const reply = (await app.inject({ method: 'POST', url: '/api/coach/chat', headers, payload: { message: 'hello again' } })).json().data;
     expect(reply.threadId).toBeNull();
@@ -138,6 +139,13 @@ describe('admin AI management HTTP API', () => {
     const headers = await auth(admin);
     const dash = (await app.inject({ method: 'GET', url: '/api/admin/ai/dashboard', headers })).json().data;
     expect((await app.inject({ method: 'PATCH', url: `/api/admin/ai/providers/${dash.provider.id}`, headers, payload: { timeoutMs: 5000 } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: `/api/admin/ai/providers/${dash.provider.id}/activate`, headers, payload: { model: 'backup-model' } })).statusCode).toBe(403);
+    // Read-only checks are allowed for gym admins and never return the key.
+    const test = await app.inject({ method: 'POST', url: `/api/admin/ai/providers/${dash.provider.id}/test`, headers, payload: {} });
+    expect(test.statusCode).toBe(200);
+    expect(test.body).not.toContain(TEST_KEY);
+    expect((await app.inject({ method: 'POST', url: `/api/admin/ai/providers/${dash.provider.id}/health`, headers, payload: {} })).statusCode).toBe(200);
+    expect(dash.provider.name).toBe('API');
     const sa = await superAdmin();
     expect((await app.inject({ method: 'PATCH', url: `/api/admin/ai/providers/${dash.provider.id}`, headers: sa, payload: { baseUrl: 'http://insecure.example' } })).statusCode).toBe(400);
     const ok = await app.inject({ method: 'PATCH', url: `/api/admin/ai/providers/${dash.provider.id}`, headers: sa, payload: { timeoutMs: 5000, discovery: { enabled: false }, policy: { autoActivate: true }, limits: { perMemberDailyRequests: 10 } } });

@@ -11,6 +11,7 @@ const FOCI = ['chest', 'back', 'legs', 'shoulders', 'arms', 'cardio', 'recovery'
 
 export function WorkoutPlannerPage() {
   const members = useAsync(() => api.get<Person[]>('/api/members'));
+  const self = useAsync(() => api.get<Person>('/api/me'));
   const exercises = useAsync(() => api.get<Exercise[]>('/api/exercises'));
   const [memberId, setMemberId] = useState('');
   const [name, setName] = useState('');
@@ -35,7 +36,7 @@ export function WorkoutPlannerPage() {
       <h1>Workout Planner</h1>
       <div className="card stack">
         <div className="row">
-          <label>Member<select value={memberId} onChange={(e) => setMemberId(e.target.value)}><option value="">Choose…</option>{(members.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          <label>Member<select value={memberId} onChange={(e) => setMemberId(e.target.value)}><option value="">Choose…</option>{self.data && <option value={self.data.id}>Me ({self.data.name})</option>}{(members.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
           <label>Plan name<input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
         </div>
         <label>Trainer instructions (shared with the AI coach only if the member consents)<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>

@@ -10,7 +10,7 @@ export function defaultIapiConfig(ctx: AppContext, gymId: string | null = null):
   return {
     id: newId(),
     gymId,
-    name: 'iAPI',
+    name: 'API',
     kind: 'openai-compatible',
     baseUrl: ctx.env.IAPI_BASE_URL,
     credentialSource: 'server-env',
@@ -56,7 +56,7 @@ export function clientFor(ctx: AppContext, config: AiProviderConfig): AiClient |
   return ctx.createAiClient({ baseUrl: config.baseUrl, apiKey, timeoutMs: config.timeoutMs, fetchImpl: ctx.fetchImpl });
 }
 
-/** Write-only credential update. The iAPI provider's key is env-managed and cannot be set here. */
+/** Write-only credential update. The platform API provider's key is env-managed and cannot be set here. */
 export async function setProviderCredential(ctx: AppContext, providerId: string, apiKey: string): Promise<AiProviderConfig> {
   const config = await ctx.store.aiProviders.get(providerId);
   if (!config) throw notFound('Provider');

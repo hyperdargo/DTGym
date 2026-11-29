@@ -139,3 +139,5 @@ th { color: var(--muted); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .water-bar span { transition: none; } }
 .landing-boot { min-height: 100vh; background: #0b0b0c; }
 @media (max-width: 760px) { .watermark-app { bottom: 76px !important; } }
+.nav-admin { display: block; width: 100%; text-align: left; margin-top: 12px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.nav-admin:hover { background: var(--surface-2); }

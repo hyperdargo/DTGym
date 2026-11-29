@@ -14,7 +14,7 @@ import { MusicPage } from './pages/MusicPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProgressPage } from './pages/ProgressPage';
 import { WorkoutsPage } from './pages/WorkoutsPage';
-import { useSession } from './session';
+import { isStaffRole, openAdminDashboard, useSession } from './session';
 
 // The public landing page (three.js, GSAP) loads only for visitors who aren't signed in.
 const LandingPage = lazy(() => import('./landing/LandingPage').then((m) => ({ default: m.LandingPage })));
@@ -54,6 +54,7 @@ export function App() {
               {label}
             </NavLink>
           ))}
+          {isStaffRole(me.role) && <button type="button" className="nav-admin" onClick={openAdminDashboard}>Admin dashboard ↗</button>}
         </div>
       </nav>
       <main className="main">

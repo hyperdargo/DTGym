@@ -6,6 +6,7 @@ import type { AppContext } from '../core/context.js';
 import { AppError } from '../lib/errors.js';
 import { MAX_TRACK_BYTES } from '../music/audio-files.js';
 import { registerAdminAiRoutes } from './admin-ai-routes.js';
+import { registerAccountRoutes } from './account-routes.js';
 import { registerCoachRoutes } from './coach-routes.js';
 import { registerCoreRoutes } from './core-routes.js';
 import { registerMediaRoutes } from './media-routes.js';
@@ -36,6 +37,7 @@ export async function buildApp(ctx: AppContext, options: { logger?: boolean } = 
 
   app.get('/api/health', async () => ({ success: true, data: { status: 'ok' } }));
   registerCoreRoutes(app, ctx);
+  registerAccountRoutes(app, ctx);
   registerCoachRoutes(app, ctx);
   registerAdminAiRoutes(app, ctx);
   registerMediaRoutes(app, ctx);

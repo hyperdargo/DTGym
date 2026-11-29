@@ -1,4 +1,4 @@
-import { DTGymLogo } from '@gym/ui-core';
+import { AccountSettings, DTGymLogo } from '@gym/ui-core';
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
@@ -19,8 +19,17 @@ import './styles.css';
 const NAV: [string, string][] = [
   ['/', 'Overview'], ['/members', 'Members'], ['/trainers', 'Trainers'], ['/planner', 'Workout Planner'],
   ['/exercises', 'Exercise Library'], ['/videos', 'Video Management'], ['/music', 'Music Library'], ['/ai', 'AI Management'],
-  ['/memberships', 'Memberships'], ['/payments', 'Payments'], ['/attendance', 'Attendance'], ['/analytics', 'Analytics'], ['/settings', 'Settings'],
+  ['/memberships', 'Memberships'], ['/payments', 'Payments'], ['/attendance', 'Attendance'], ['/analytics', 'Analytics'], ['/settings', 'Settings'], ['/account', 'My account'],
 ];
+
+/** Opens the main site signed in as the same person, so staff can log their own workouts. */
+function openMemberApp(): void {
+  const token = api.token();
+  if (token) {
+    try { window.sessionStorage.setItem('gym.session', token); } catch { /* the site will ask to sign in */ }
+  }
+  window.location.assign('/');
+}
 
 function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const [email, setEmail] = useState('');
@@ -63,7 +72,10 @@ function AdminApp() {
     <div className="shell">
       <nav className="side" aria-label="Admin">
         <div className="brand"><DTGymLogo size={24} /> <span style={{ opacity: 0.6, fontWeight: 600 }}>Admin</span></div>
-        <div className="nav">{NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</div>
+        <div className="nav">
+          {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
+          <button type="button" className="nav-admin" onClick={openMemberApp}>Train (member app) ↗</button>
+        </div>
       </nav>
       <main className="main">
         <Routes>
@@ -80,6 +92,7 @@ function AdminApp() {
           <Route path="/attendance" element={<NotBuiltPage title="Attendance" />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/settings" element={<SettingsPage gymId={me.gymId} />} />
+          <Route path="/account" element={<><h1>My account</h1><AccountSettings api={api} user={me} onChanged={() => void api.get<Me>('/api/me').then(setMe)} /></>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

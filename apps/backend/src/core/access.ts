@@ -22,7 +22,8 @@ export function canAccessMember(actor: Actor, member: User): boolean {
 
 export async function loadAccessibleMember(ctx: AppContext, actor: Actor, memberId: string): Promise<User> {
   const member = await ctx.store.users.get(memberId);
-  if (!member || member.role !== 'MEMBER') throw notFound('Member');
+  // Staff can train too: they may manage their own plan and data like a member.
+  if (!member || (member.role !== 'MEMBER' && member.id !== actor.id)) throw notFound('Member');
   if (!canAccessMember(actor, member)) throw forbidden();
   return member;
 }

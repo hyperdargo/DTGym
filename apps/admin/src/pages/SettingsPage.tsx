@@ -33,7 +33,7 @@ export function SettingsPage({ gymId }: { gymId: string }) {
         </section>
         <section className="card stack">
           <h2>Gym-specific AI provider</h2>
-          <p className="small muted">Optional. By default the gym uses the platform iAPI provider, whose key is held in the server environment. A custom OpenAI-compatible provider’s key is stored encrypted and is never shown again.</p>
+          <p className="small muted">Optional. By default the gym uses the platform API provider, whose key is held in the server environment. A custom OpenAI-compatible provider’s key is stored encrypted and is never shown again.</p>
           <form className="stack" onSubmit={addProvider}>
             <input className="input" placeholder="Name" value={provider.name} onChange={(e) => setProvider({ ...provider, name: e.target.value })} required />
             <input className="input" placeholder="https://provider.example/v1" value={provider.baseUrl} onChange={(e) => setProvider({ ...provider, baseUrl: e.target.value })} required />
