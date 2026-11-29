@@ -10,6 +10,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(api: ApiClient, onSignedIn: () -> Unit) {
+    var signingUp by remember { mutableStateOf(false) }
+    if (signingUp) {
+        SignupScreen(api, onSignedIn = onSignedIn, onBack = { signingUp = false })
+        return
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -58,8 +64,9 @@ fun LoginScreen(api: ApiClient, onSignedIn: () -> Unit) {
             },
         ) { Text(if (busy) "Signing in…" else "Sign in") }
         Text(
-            "No account? Create one on the DTGym website. Passwords can't be recovered: there is no \"forgot password\" option, so keep yours safe. If you lose it, your gym admin can set a new one.",
+            "Passwords can't be recovered: there is no \"forgot password\" option, so keep yours safe. If you lose it, your gym admin can set a new one.",
             style = MaterialTheme.typography.bodySmall,
         )
+        TextButton(onClick = { signingUp = true }, modifier = Modifier.fillMaxWidth()) { Text("No account? Create one") }
     }
 }

@@ -60,6 +60,13 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
         session.save(data.getString("token"))
     }
 
+    /** Creates a member account on the gym server (no password recovery) and signs in. */
+    suspend fun register(name: String, email: String, password: String) {
+        val body = JSONObject().put("name", name).put("email", email).put("password", password).put("acknowledgeNoRecovery", true)
+        val data = post("/api/auth/register", body) as JSONObject
+        session.save(data.getString("token"))
+    }
+
     suspend fun tracks(): List<Track> = (get("/api/music/tracks") as JSONArray).mapObjects(Parse::track)
 
     suspend fun playlists(): List<PlaylistSummary> = (get("/api/music/playlists") as JSONArray).mapObjects {
