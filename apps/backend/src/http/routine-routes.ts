@@ -60,6 +60,7 @@ export function registerRoutineRoutes(app: FastifyInstance, ctx: AppContext): vo
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       minutes: z.number().int().min(1).max(300).nullable().default(null),
       cardioMinutes: z.number().int().min(1).max(300).nullable().default(null),
+      replace: z.boolean().default(false),
       title: z.string().trim().max(80).default('Workout'),
       exercises: z.array(z.object({ exerciseId: z.string().max(64), sets: z.number().int().min(1).max(10), reps: z.number().int().min(1).max(50), weightKg: z.number().min(0).max(1000) })).min(1).max(20),
     }), req.body);

@@ -129,6 +129,7 @@ export function WorkoutsPage() {
             {d.exercises.map((e) => <li key={e.exerciseId}><Link to={`/exercises/${e.exerciseId}`}>{e.name}</Link> <span className="muted">{e.sets} × {e.reps}{e.weightKg ? ` @ ${e.weightKg} kg` : ''}</span></li>)}
           </ul>
           {d.notes && <p className="small muted">{d.notes}</p>}
+          {today.data?.tomorrow && d === today.data.done?.[0] && <p className="notice">{today.data.tomorrow}</p>}
           <div className="row"><Link className="btn" to="/progress">See your stats</Link></div>
         </section>
       ))}

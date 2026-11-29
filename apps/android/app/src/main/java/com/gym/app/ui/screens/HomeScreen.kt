@@ -62,6 +62,7 @@ fun HomeScreen(api: ApiClient, me: Me?, onCoach: () -> Unit, onWorkout: () -> Un
                         Text("✓ Done today: ${d.title} · ${d.sets} sets · ~${d.kcal} kcal", style = MaterialTheme.typography.titleSmall)
                         if (d.exercises.isNotEmpty()) Text(d.exercises.joinToString(", "), style = MaterialTheme.typography.bodySmall)
                     }
+                    t.tomorrow?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     when {
                         t.done.isNotEmpty() -> OutlinedButton(onClick = onProgress) { Text("See your stats") }
                         t.exercises.isNotEmpty() -> {

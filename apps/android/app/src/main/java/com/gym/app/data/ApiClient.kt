@@ -122,12 +122,13 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
     // ---- Stats ---------------------------------------------------------------------------------
     suspend fun stats(weeks: Int): StatsOverview = Parse.stats(get("/api/stats?weeks=$weeks") as JSONObject)
 
-    /** Saves the finished workout the coach proposed; returns the estimated calories. */
-    suspend fun logCompleted(o: LogWorkoutOffer): Int? {
+    /** Saves the finished workout the coach proposed; returns the calories and a note about tomorrow. */
+    suspend fun logCompleted(o: LogWorkoutOffer): Pair<Int?, String?> {
         val ex = JSONArray()
         o.exercises.forEach { e -> ex.put(JSONObject().put("exerciseId", e.exerciseId).put("sets", e.sets).put("reps", e.reps).put("weightKg", e.weightKg)) }
-        val body = JSONObject().put("date", o.date).put("minutes", o.minutes ?: JSONObject.NULL).put("cardioMinutes", o.cardioMinutes ?: JSONObject.NULL).put("title", o.title.take(80)).put("exercises", ex)
-        return (post("/api/workouts/log-completed", body) as? JSONObject)?.let { if (it.isNull("kcal")) null else it.optInt("kcal") }
+        val body = JSONObject().put("date", o.date).put("minutes", o.minutes ?: JSONObject.NULL).put("cardioMinutes", o.cardioMinutes ?: JSONObject.NULL).put("replace", o.replace).put("title", o.title.take(80)).put("exercises", ex)
+        val r = post("/api/workouts/log-completed", body) as? JSONObject
+        return (r?.let { if (it.isNull("kcal")) null else it.optInt("kcal") }) to r?.optStringOrNull("tomorrow")
     }
 
     // ---- Body weight -------------------------------------------------------------------------

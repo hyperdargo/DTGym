@@ -52,11 +52,11 @@ function LogWorkoutAction({ action }: { readonly action: Extract<ChatAction, { t
   const save = async () => {
     setStatus('busy');
     try {
-      const r = await api.post<{ kcal: number; minutes: number | null }>('/api/workouts/log-completed', {
-        date: action.date, minutes: action.minutes, cardioMinutes: action.cardioMinutes ?? null, title: action.title,
+      const r = await api.post<{ kcal: number; minutes: number | null; tomorrow: string }>('/api/workouts/log-completed', {
+        date: action.date, minutes: action.minutes, cardioMinutes: action.cardioMinutes ?? null, replace: action.replace ?? false, title: action.title,
         exercises: action.exercises.map(({ exerciseId, sets, reps, weightKg }) => ({ exerciseId, sets, reps, weightKg })),
       });
-      setResult(`Saved. About ${r.kcal} kcal${r.minutes ? ` in ${r.minutes} min` : ''}.`);
+      setResult(`Saved. About ${r.kcal} kcal${r.minutes ? ` in ${r.minutes} min` : ''}. ${r.tomorrow}`);
       setStatus('applied');
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Could not save the workout.';

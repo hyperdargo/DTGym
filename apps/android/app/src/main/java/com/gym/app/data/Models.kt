@@ -19,7 +19,7 @@ data class Video(val id: String, val youtubeId: String, val title: String, val s
 data class PlanExercise(val exerciseId: String, val sets: Int, val reps: Int, val targetWeightKg: Double?, val notes: String)
 
 /** [swapped] = today uses a day the member picked via the coach (the trainer plan is unchanged). */
-data class TodayWorkout(val dayName: String, val planName: String?, val title: String?, val focus: String?, val exercises: List<PlanExercise>, val swapped: Boolean = false, val done: List<DoneWorkout> = emptyList())
+data class TodayWorkout(val dayName: String, val planName: String?, val title: String?, val focus: String?, val exercises: List<PlanExercise>, val swapped: Boolean = false, val done: List<DoneWorkout> = emptyList(), val tomorrow: String? = null)
 
 /** A workout already finished today (logged live or saved from the coach). */
 data class DoneWorkout(val title: String, val sets: Int, val kcal: Int, val exercises: List<String>)
@@ -103,7 +103,8 @@ object Parse {
             )
         } ?: emptyList()
         return TodayWorkout(o.optString("dayName"), o.optStringOrNull("planName"), day?.optString("title"), day?.optString("focus"), exercises, o.optJSONObject("override") != null,
-            o.optJSONArray("done")?.mapObjects { d -> DoneWorkout(d.optString("title"), d.optInt("sets"), d.optInt("kcal"), d.optJSONArray("exercises")?.mapObjects { it.optString("name") }.orEmpty()) }.orEmpty())
+            o.optJSONArray("done")?.mapObjects { d -> DoneWorkout(d.optString("title"), d.optInt("sets"), d.optInt("kcal"), d.optJSONArray("exercises")?.mapObjects { it.optString("name") }.orEmpty()) }.orEmpty(),
+            o.optStringOrNull("tomorrow"))
     }
 
     fun coachEvent(json: String): CoachEvent {
@@ -177,7 +178,7 @@ object Parse {
             LoggedExerciseDraft(it.getString("exerciseId"), it.optString("name"), it.getInt("sets"), it.getInt("reps"), it.optDouble("weightKg", 0.0))
         }.orEmpty()
         if (exercises.isEmpty()) return null
-        return LogWorkoutOffer(a.getString("date"), a.optString("dayName"), a.optString("title"), if (a.isNull("minutes")) null else a.optInt("minutes"), exercises, if (!a.has("cardioMinutes") || a.isNull("cardioMinutes")) null else a.optInt("cardioMinutes"))
+        return LogWorkoutOffer(a.getString("date"), a.optString("dayName"), a.optString("title"), if (a.isNull("minutes")) null else a.optInt("minutes"), exercises, if (!a.has("cardioMinutes") || a.isNull("cardioMinutes")) null else a.optInt("cardioMinutes"), a.optBoolean("replace"))
     }
 
     fun stats(o: JSONObject): StatsOverview {
@@ -307,7 +308,7 @@ data class BodySummary(val consent: Boolean, val logs: List<WeightLog>, val chan
 data class ChatHistoryMessage(val fromMember: Boolean, val text: String, val dayOverride: DayOverrideOffer?, val weeklyPlan: WeeklyPlanOffer?, val logWorkout: LogWorkoutOffer? = null)
 
 data class LoggedExerciseDraft(val exerciseId: String, val name: String, val sets: Int, val reps: Int, val weightKg: Double)
-data class LogWorkoutOffer(val date: String, val dayName: String, val title: String, val minutes: Int?, val exercises: List<LoggedExerciseDraft>, val cardioMinutes: Int? = null)
+data class LogWorkoutOffer(val date: String, val dayName: String, val title: String, val minutes: Int?, val exercises: List<LoggedExerciseDraft>, val cardioMinutes: Int? = null, val replace: Boolean = false)
 
 data class StatTotals(val sessions: Int, val sets: Int, val volumeKg: Double, val kcal: Int, val minutes: Int)
 data class WeekStat(val weekStart: String, val totals: StatTotals)

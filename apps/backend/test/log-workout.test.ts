@@ -117,3 +117,51 @@ describe('weight corrections', () => {
     expect(applyWeightEdit('thanks coach', ex)).toBeNull();
   });
 });
+
+describe('the member already logged sets live today', () => {
+  const typed = 'so i did Pec Deck Fly 3 sets 12 reps, Bench Press 3 sets 9 reps, Machine Chest Press 3 sets 12 reps then for Triceps Rope Pushdown 3 sets 12 reps, Overhead Triceps Extension 3 sets 12 reps then cardio for 20 mins record all this for today sunday.';
+
+  async function setup() {
+    const h = await httpApp();
+    await ensureCatalog(h.ctx);
+    const headers = await h.auth(h.admin);
+    const bench = (await h.ctx.store.exercises.find()).find((e) => e.name === 'Dumbbell Bench Press')!.id;
+    const s = (await h.app.inject({ method: 'POST', url: '/api/workouts/start', headers, payload: {} })).json().data.session;
+    for (let i = 0; i < 3; i++) await h.app.inject({ method: 'POST', url: `/api/workouts/${s.id}/sets`, headers, payload: { exerciseId: bench, weightKg: 5, reps: 10 } });
+    const chat = async (message: string) => (await h.app.inject({ method: 'POST', url: '/api/coach/chat', headers, payload: { threadId: null, message } })).json().data;
+    const save = (a: Record<string, unknown>) => h.app.inject({ method: 'POST', url: '/api/workouts/log-completed', headers, payload: { ...a, type: undefined } });
+    return { ...h, headers, s, chat, save };
+  }
+
+  it('saves the typed exercises, not the unfinished session, with weights from the same message', async () => {
+    const { ctx, chat, save, app, headers } = await setup();
+    const reply = await chat(`${typed} brench press is 5 and other all are 20kgs.`);
+    const kg = Object.fromEntries(reply.action.exercises.map((e: { name: string; weightKg: number }) => [e.name, e.weightKg]));
+    expect(kg).toEqual({ 'Pec Deck Fly': 20, 'Bench Press': 5, 'Machine Chest Press': 20, 'Rope Pushdown': 20, 'Overhead Triceps Extension': 20 });
+    const res = await save(reply.action);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.tomorrow).toMatch(/^Hurray, today's workout is done!/);
+    const sessions = await ctx.store.sessions.find({});
+    expect(sessions).toHaveLength(1); // the unfinished 3-set session is replaced, not merged
+    expect(sessions[0]!.sets).toHaveLength(15);
+    const today = (await app.inject({ method: 'GET', url: '/api/workouts/today', headers })).json().data;
+    expect(today.done[0].sets).toBe(15);
+    expect(today.tomorrow).toMatch(/Hurray/);
+  });
+
+  it('asks before replacing a finished live workout, and replaces it on "reset today"', async () => {
+    const { ctx, chat, save, app, headers, s } = await setup();
+    await app.inject({ method: 'POST', url: `/api/workouts/${s.id}/complete`, headers, payload: {} });
+    const first = await chat(typed);
+    expect(first.action).toBeUndefined();
+    expect(first.content).toMatch(/reset today and save this/);
+
+    const reset = await chat(`${typed} brench press is 5 and other all are 20kgs. so like first reset all works for today and add this one please`);
+    expect(reset.action).toMatchObject({ type: 'log_workout', replace: true });
+    expect((await save(reset.action)).statusCode).toBe(200);
+    const sessions = await ctx.store.sessions.find({});
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.sets).toHaveLength(15);
+    expect(sessions[0]!.notes).toMatch(/Saved from the AI coach/);
+  });
+});

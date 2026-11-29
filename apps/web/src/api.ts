@@ -6,7 +6,7 @@ export const api = createApi(import.meta.env.VITE_API_BASE ?? '');
 export interface PlanExercise { exerciseId: string; sets: number; reps: number; targetWeightKg: number | null; notes: string }
 export interface PlanDay { dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[] }
 export interface DoneWorkout { sessionId: string; title: string; sets: number; kcal: number; notes: string; exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[] }
-export interface Today { date: string; dayName: string; planId: string | null; planName: string | null; day: PlanDay | null; done?: DoneWorkout[]; override: { id: string; source: 'ai' | 'member'; request: string; planDay: PlanDay | null } | null }
+export interface Today { date: string; dayName: string; planId: string | null; planName: string | null; day: PlanDay | null; done?: DoneWorkout[]; tomorrow?: string | null; override: { id: string; source: 'ai' | 'member'; request: string; planDay: PlanDay | null } | null }
 export type GoalKey = 'strength' | 'muscle' | 'fat_loss' | 'endurance' | 'fitness';
 export type ExerciseKind = 'compound' | 'isolation' | 'bodyweight' | 'cardio' | 'conditioning' | 'mobility';
 export interface Exercise { id: string; name: string; muscleGroup: string; equipment: string; instructions: string; defaultVideoId: string | null; kind?: ExerciseKind; ratings?: Record<GoalKey, number>; parts?: string[] }
@@ -26,7 +26,7 @@ export type ChatAction =
   | { type: 'day_override'; overrideId: string; date: string; dayName: string; title: string }
   | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] }
   | { type: 'weekly_plan'; name: string; schedule: PlanDay[]; replacesTrainerPlan: boolean }
-  | { type: 'log_workout'; date: string; dayName: string; title: string; minutes: number | null; cardioMinutes?: number | null; exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[] };
+  | { type: 'log_workout'; date: string; dayName: string; title: string; minutes: number | null; cardioMinutes?: number | null; replace?: boolean; exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[] };
 
 export interface StatTotals { sessions: number; sets: number; volumeKg: number; kcal: number; minutes: number }
 export interface StatsOverview {

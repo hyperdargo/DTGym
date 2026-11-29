@@ -6,6 +6,7 @@ import { newId } from '../lib/crypto.js';
 import { badRequest } from '../lib/errors.js';
 import type { User, WorkoutSession } from '../store/types.js';
 import { bodyWeightFor, estimateSessionKcal } from './training-insights.js';
+import { statsOverview } from './stats-overview.js';
 
 const SAVE = /\b(record|save|log|mark|add|store|track)\b/i;
 const DONE = /\b(did|done|finished|completed|trained|worked out|crushed|smashed)\b/i;
@@ -14,7 +15,11 @@ const WHAT = /\b(workout|session|training|it|this|that|all|today|exercises?|rout
 export interface LogRequest {
   readonly when: 'today' | 'yesterday';
   readonly minutes: number | null;
+  /** "reset today and add this": replace everything already saved that day. */
+  readonly replace?: true;
 }
+
+const REPLACE = /\b(reset|replace|clear|redo|overwrite|start over|instead)\b/i;
 
 /** Pure: duration like "1 hour 14 min", "74 mins", "1h14m", "1:14 hrs", "90 minutes". */
 export function parseDuration(text: string): number | null {
@@ -35,7 +40,7 @@ export function parseLogRequest(text: string): LogRequest | null {
   const saysDone = DONE.test(text);
   if (!(asksToSave && (saysDone || /\b(my|today'?s|this) (workout|session|training)\b/i.test(text)))) return null;
   if (/\b(how|can i|where|what)\b.*\b(log|record|save)\b/i.test(text) && !saysDone) return null; // a question about the app
-  return { when: /\byesterday\b/i.test(text) ? 'yesterday' : 'today', minutes: parseDuration(text.replace(CARDIO, ' ')) };
+  return { when: /\byesterday\b/i.test(text) ? 'yesterday' : 'today', minutes: parseDuration(text.replace(CARDIO, ' ')), ...(REPLACE.test(text) ? { replace: true as const } : {}) };
 }
 
 
@@ -154,7 +159,7 @@ export function reviseProposal(p: LogProposal, text: string): { text: string; pr
 }
 
 export interface LoggedExercise { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }
-export interface LogProposal { date: string; dayName: string; title: string; minutes: number | null; cardioMinutes: number | null; exercises: LoggedExercise[] }
+export interface LogProposal { date: string; dayName: string; title: string; minutes: number | null; cardioMinutes: number | null; exercises: LoggedExercise[]; replace?: boolean }
 
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ''}`.trim() : `${m} min`);
 
@@ -170,7 +175,12 @@ export async function proposeLog(ctx: AppContext, member: User, req: LogRequest,
   const sessions = await ctx.store.sessions.find({ memberId: member.id });
   const sameDay = sessions.filter((s) => localDateIn(s.startedAt, tz) === date);
   const finished = sameDay.filter((s) => s.completedAt && s.sets.length > 0);
-  if (finished.length > 0 && (listed.length === 0 || finished.some((s) => !coachSaved(s)))) {
+  const live = finished.filter((s) => !coachSaved(s));
+  if (listed.length > 0 && live.length > 0 && !req.replace) {
+    const sets = live.reduce((a, s) => a + s.sets.length, 0);
+    return { text: `You already logged a workout ${req.when} (${sets} sets on the Workouts page). To swap it for what you just told me, say **"reset today and save this"** with your exercises.`, proposal: null };
+  }
+  if (finished.length > 0 && listed.length === 0) {
     return { text: `Your ${req.when === 'today' ? "today's" : "yesterday's"} workout is already saved. You can see it on the Progress page.`, proposal: null };
   }
 
@@ -180,7 +190,9 @@ export async function proposeLog(ctx: AppContext, member: User, req: LogRequest,
   if (listed.length > 0) {
     // What the member typed wins over the plan.
     title = titleFor(listed.map((e) => e.muscleGroup));
-    exercises = listed.map(({ muscleGroup: _g, ...e }) => e);
+    const typed = listed.map(({ muscleGroup: _g, ...e }) => e);
+    // "bench press is 5 and the others are 20 kg" in the same message.
+    exercises = applyWeightEdit(message.replace(/\d{1,2}\s*sets?[^,.;]*?\d{1,3}\s*reps?/gi, ' '), typed) ?? typed;
   } else if (open) {
     const byId = new Map<string, LoggedExercise>();
     for (const s of open.sets) {
@@ -209,17 +221,18 @@ export async function proposeLog(ctx: AppContext, member: User, req: LogRequest,
     ...(cardioMinutes ? [`- **Cardio** — ${cardioMinutes} min`] : []),
     '',
     listed.length > 0 ? 'Weights are saved as 0 kg unless you gave them (e.g. "Bench Press 3x9 at 50 kg").' : open ? 'These are the sets you logged.' : 'These are your planned sets and weights. If you lifted something different, change it on the Workouts page next time with "+ Set".',
+    ...(finished.length > 0 ? [`This replaces what's saved for ${req.when} (${finished.reduce((a, s) => a + s.sets.length, 0)} sets).`] : []),
     'Tap **Save workout** to record it.',
   ].join('\n');
-  return { text, proposal: { date, dayName: dayName(weekdayOfDate(date)), title, minutes, cardioMinutes, exercises } };
+  return { text, proposal: { date, dayName: dayName(weekdayOfDate(date)), title, minutes, cardioMinutes, exercises, ...(finished.length > 0 ? { replace: true } : {}) } };
 }
 
-/** Records a finished workout the member confirmed. Idempotent per day: a second save is refused. */
+/** Records a finished workout the member confirmed; saving again replaces it. */
 export async function saveLoggedWorkout(
   ctx: AppContext,
   member: { id: string; gymId: string },
-  input: { date: string; minutes: number | null; cardioMinutes?: number | null; title: string; exercises: readonly { exerciseId: string; sets: number; reps: number; weightKg: number }[] },
-): Promise<{ session: WorkoutSession; kcal: number; minutes: number | null }> {
+  input: { date: string; minutes: number | null; cardioMinutes?: number | null; replace?: boolean; title: string; exercises: readonly { exerciseId: string; sets: number; reps: number; weightKg: number }[] },
+): Promise<{ session: WorkoutSession; kcal: number; minutes: number | null; tomorrow: string }> {
   const tz = await memberTimezone(ctx, member.gymId);
   const now = ctx.now();
   const today = localDateIn(now, tz);
@@ -229,30 +242,26 @@ export async function saveLoggedWorkout(
   const sessions = await ctx.store.sessions.find({ memberId: member.id });
   const sameDay = sessions.filter((s) => localDateIn(s.startedAt, tz) === input.date);
   const finished = sameDay.filter((s) => s.completedAt && s.sets.length > 0);
-  if (finished.some((s) => !coachSaved(s))) throw badRequest('This workout is already saved.');
+  if (finished.some((s) => !coachSaved(s)) && !input.replace) {
+    throw badRequest('You already logged a workout today. Say "reset today and save this" to replace it.');
+  }
 
   const end = input.date === today ? now : new Date(now.getTime() - 86_400_000);
   const minutes = input.minutes;
   const start = new Date(end.getTime() - (minutes ?? 60) * 60_000);
-  const planned = input.exercises.flatMap((e) => Array.from({ length: e.sets }, (_, i) => ({
+  const sets = input.exercises.flatMap((e) => Array.from({ length: e.sets }, (_, i) => ({
     exerciseId: e.exerciseId, weightKg: e.weightKg, reps: e.reps, at: new Date(start.getTime() + i * 60_000).toISOString(),
   })));
 
-  const notes = `Saved from the AI coach${input.cardioMinutes ? ` · cardio ${input.cardioMinutes} min` : ''}`;
-  const earlier = finished.find(coachSaved);
-  if (earlier) {
-    const session = await ctx.store.sessions.update(earlier.id, { sets: planned, focus: input.title.slice(0, 40) || earlier.focus, notes });
-    const body = await bodyWeightFor(ctx, member.id);
-    return { session, kcal: estimateSessionKcal(session.sets, body.kg), minutes };
-  }
-  const open = sameDay.find((s) => !s.completedAt);
+  // What the member confirmed is the day's workout: earlier coach saves, an unfinished session and
+  // (only when asked to reset) a finished live one are replaced, never merged.
+  for (const s of sameDay.filter((x) => !x.completedAt || coachSaved(x) || input.replace)) await ctx.store.sessions.remove(s.id);
   const plan = await activePlan(ctx, member.id);
-  const session = open
-    ? await ctx.store.sessions.update(open.id, { completedAt: end, sets: open.sets.length ? open.sets : planned })
-    : await ctx.store.sessions.insert({
-      id: newId(), gymId: member.gymId, memberId: member.id, planId: plan?.id ?? null, dayOfWeek: weekdayOfDate(input.date),
-      focus: input.title.slice(0, 40) || 'general', startedAt: start, completedAt: end, sets: planned, painReported: false, notes,
-    });
+  const session = await ctx.store.sessions.insert({
+    id: newId(), gymId: member.gymId, memberId: member.id, planId: plan?.id ?? null, dayOfWeek: weekdayOfDate(input.date),
+    focus: input.title.slice(0, 40) || 'general', startedAt: start, completedAt: end, sets, painReported: false,
+    notes: `Saved from the AI coach${input.cardioMinutes ? ` · cardio ${input.cardioMinutes} min` : ''}`,
+  });
 
   // Gym time: close a running timer, or record the stated duration if nothing was tracked that day.
   const visits = await ctx.store.gymVisits.find({ memberId: member.id });
@@ -263,7 +272,7 @@ export async function saveLoggedWorkout(
     await ctx.store.gymVisits.insert({ id: newId(), gymId: member.gymId, memberId: member.id, checkInAt: start, checkOutAt: end, autoClosed: false });
   }
   const body = await bodyWeightFor(ctx, member.id);
-  return { session, kcal: estimateSessionKcal(session.sets, body.kg), minutes };
+  return { session, kcal: estimateSessionKcal(session.sets, body.kg), minutes, tomorrow: await tomorrowNote(ctx, member) };
 }
 
 export interface DoneWorkout {
@@ -292,4 +301,32 @@ export async function doneOn(ctx: AppContext, member: { id: string; gymId: strin
     }
     return { sessionId: s.id, title: s.focus, sets: s.sets.length, kcal: estimateSessionKcal(s.sets, body.kg), notes: s.notes ?? '', exercises: [...byId.values()] };
   });
+}
+
+/** After a workout: celebrate it and say what tomorrow brings, from the member's own routine. */
+export async function tomorrowNote(ctx: AppContext, member: { id: string; gymId: string }): Promise<string> {
+  const tz = await memberTimezone(ctx, member.gymId);
+  const today = localDateIn(ctx.now(), tz);
+  const stats = await statsOverview(ctx, member, 4);
+  const thisWeek = stats.weekly.at(-1)?.sessions ?? 0;
+  const streak = stats.streak.current;
+  const head = `Hurray, today's workout is done! That's ${thisWeek} workout${thisWeek === 1 ? '' : 's'} this week${streak > 1 ? ` and a ${streak}-day streak` : ''}.`;
+  const plan = await activePlan(ctx, member.id);
+  if (!plan) return `${head} Build a weekly routine on the Workouts page and I'll line up tomorrow's session for you.`;
+  const names = new Map((await ctx.store.exercises.find()).map((e) => [e.id, e.name] as const));
+  const tomorrow = shiftDate(today, 1);
+  const day = planDayFor(plan, weekdayOfDate(tomorrow));
+  if (day && day.exercises.length > 0) {
+    const list = day.exercises.slice(0, 4).map((e) => names.get(e.exerciseId) ?? 'Exercise').join(', ');
+    const more = day.exercises.length > 4 ? ` and ${day.exercises.length - 4} more` : '';
+    return `${head} Tomorrow (${dayName(weekdayOfDate(tomorrow))}) we do ${day.title}: ${list}${more}. Sleep well, eat some protein, and come back stronger.`;
+  }
+  for (let i = 2; i <= 7; i++) {
+    const d = shiftDate(today, i);
+    const next = planDayFor(plan, weekdayOfDate(d));
+    if (next && next.exercises.length > 0) {
+      return `${head} Tomorrow is a rest day, so recover well. Next up is ${dayName(weekdayOfDate(d))}: ${next.title}.`;
+    }
+  }
+  return `${head} Tomorrow is a rest day, so recover well.`;
 }
