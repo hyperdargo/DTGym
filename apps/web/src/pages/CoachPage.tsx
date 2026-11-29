@@ -22,7 +22,11 @@ export function CoachPage() {
   const abort = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView?.({ behavior: 'smooth' }), [msgs]);
+  // Braces matter: newer browsers return a Promise from scrollIntoView, and React would treat a
+  // returned value as the effect's cleanup and crash ("destroy is not a function").
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [msgs]);
 
   const open = async (id: string) => {
     setThreadId(id);

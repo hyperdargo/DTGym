@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { DTEmpireWatermark, DTGymLogo } from '@gym/ui-core';
 import { MiniPlayer } from './music/MiniPlayer';
 import { CoachPage } from './pages/CoachPage';
@@ -31,6 +32,7 @@ const NAV = [
 
 export function App() {
   const { me, loading } = useSession();
+  const { pathname } = useLocation();
   if (loading) return <div className="main muted">Loading…</div>;
   if (!me) {
     return (
@@ -55,6 +57,7 @@ export function App() {
         </div>
       </nav>
       <main className="main">
+        <ErrorBoundary resetKey={pathname}>
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/workouts" element={<WorkoutsPage />} />
@@ -70,6 +73,7 @@ export function App() {
           <Route path="/welcome" element={<Suspense fallback={<div className="landing-boot" />}><LandingPage /></Suspense>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </ErrorBoundary>
       </main>
       <MiniPlayer />
       <DTEmpireWatermark className="watermark-app" />
