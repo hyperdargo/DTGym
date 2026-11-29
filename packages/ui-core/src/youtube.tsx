@@ -51,6 +51,9 @@ export function youtubeErrorMessage(code: number): string {
   }
 }
 
+/** Unplayable playlist items skipped in a row before the player shows the error. */
+export const MAX_PLAYLIST_SKIPS = 5;
+
 export const YOUTUBE_NOTICE = 'Played with the official YouTube player. YouTube controls ads and availability.';
 
 export interface YouTubeEmbedProps {
@@ -70,6 +73,7 @@ export function YouTubeEmbed({ videoId, playlistId, title, onReady, autoplay = f
   useEffect(() => {
     let player: YtPlayer | null = null;
     let cancelled = false;
+    let skipped = 0;
     setState('loading');
     loadYouTubeIframeApi()
       .then(() => {
@@ -87,8 +91,18 @@ export function YouTubeEmbed({ videoId, playlistId, title, onReady, autoplay = f
               if (player) onReady?.(player);
             },
             onError: (e: { data: number }) => {
+              // In a playlist, one video the owner won't allow outside YouTube shouldn't end the
+              // music: move on to the next item (a few times at most), like YouTube itself does.
+              if (playlistId && player && skipped < MAX_PLAYLIST_SKIPS) {
+                skipped++;
+                player.nextVideo();
+                return;
+              }
               setState('error');
               setError(youtubeErrorMessage(e.data));
+            },
+            onStateChange: (e: { data: number }) => {
+              if (e.data === 1) skipped = 0; // playing again
             },
           },
         });

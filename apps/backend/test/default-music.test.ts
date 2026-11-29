@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MUSIC_PLAYLISTS, ensureDefaultMusic } from '../src/music/default-playlists.js';
+import { DEFAULT_MUSIC_PLAYLISTS, PLATFORM_OWNER, RETIRED_MUSIC_PLAYLISTS, ensureDefaultMusic } from '../src/music/default-playlists.js';
 import { httpApp } from './helpers.js';
 
 describe('default workout music', () => {
@@ -20,5 +20,21 @@ describe('default workout music', () => {
     const start = (await app.inject({ method: 'POST', url: '/api/workouts/start', headers, payload: {} })).json().data;
     expect(start.music.offer).toBe(true);
     expect(start.music.playlist.category).toBe('Workout Motivation');
+  });
+
+  it('removes retired platform playlists but keeps the same playlist when a member added it', async () => {
+    const { ctx, member } = await httpApp();
+    const gym = (await ctx.store.gyms.find())[0]!;
+    const bad = RETIRED_MUSIC_PLAYLISTS[0]!;
+    const base = { gymId: gym.id, purpose: 'music' as const, youtubePlaylistId: bad, title: 'x', thumbnailUrl: '', items: [], itemsKnown: false, status: 'available' as const, refreshedAt: null, createdAt: new Date() };
+    const platformYt = await ctx.store.ytPlaylists.insert({ ...base, id: 'yt-platform', ownerId: PLATFORM_OWNER });
+    await ctx.store.musicPlaylists.insert({ id: 'mp-platform', gymId: gym.id, ownerId: PLATFORM_OWNER, name: 'Old', category: 'Rock', workoutFocus: null, shared: true, items: [{ source: 'youtube', playlistRef: platformYt.id }], createdAt: new Date() });
+    await ctx.store.ytPlaylists.insert({ ...base, id: 'yt-member', ownerId: member.id });
+
+    await ensureDefaultMusic(ctx);
+    expect(await ctx.store.ytPlaylists.get('yt-platform')).toBeNull();
+    expect(await ctx.store.musicPlaylists.get('mp-platform')).toBeNull();
+    expect(await ctx.store.ytPlaylists.get('yt-member')).not.toBeNull();
+    expect(DEFAULT_MUSIC_PLAYLISTS.some((p) => RETIRED_MUSIC_PLAYLISTS.includes(p.youtubePlaylistId))).toBe(false);
   });
 });

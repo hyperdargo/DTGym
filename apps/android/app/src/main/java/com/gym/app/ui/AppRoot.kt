@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -100,7 +102,7 @@ fun AppRoot(app: GymApplication, player: PlayerConnection) {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
             composable("home") { HomeScreen(app.api, onCoach = { go("coach") }, onWorkout = { go("workouts") }) }
             composable("workouts") { WorkoutsScreen(app, player) }
             composable("exercises") { ExercisesScreen(app.api) { id -> nav.navigate("exercise/$id") } }

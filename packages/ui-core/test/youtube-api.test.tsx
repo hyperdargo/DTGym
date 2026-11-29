@@ -37,6 +37,32 @@ describe('YouTubeEmbed (official IFrame Player API only)', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/does not allow/);
     expect(screen.getByText(/YouTube controls ads/)).toBeTruthy();
   });
+
+  it('skips unplayable playlist items, then shows the error if too many fail in a row', async () => {
+    let events: { onError: (e: { data: number }) => void; onStateChange: (e: { data: number }) => void } | null = null;
+    const next = vi.fn();
+    render(<YouTubeEmbed playlistId="PLWEYu6iG-sMPzNA6ycWLrKrECLyRIZCiu" title="Mix" />);
+    await act(async () => {
+      window.YT = {
+        PlayerState: {},
+        Player: class {
+          constructor(_el: HTMLElement, options: Record<string, unknown>) { events = options.events as typeof events; }
+          destroy() {}
+          pauseVideo() {}
+          playVideo() {}
+          nextVideo() { next(); }
+          previousVideo() {}
+        } as unknown as NonNullable<Window['YT']>['Player'],
+      };
+      window.onYouTubeIframeAPIReady?.();
+    });
+    await act(async () => { events!.onError({ data: 150 }); events!.onStateChange({ data: 1 }); });
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => { for (let i = 0; i < 6; i++) events!.onError({ data: 150 }); });
+    expect(next).toHaveBeenCalledTimes(6);
+    expect(screen.getByRole('alert').textContent).toMatch(/does not allow/);
+  });
 });
 
 describe('api client', () => {
