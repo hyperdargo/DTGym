@@ -47,7 +47,7 @@ data class WaterToday(
     val end: String,
 )
 
-data class VisitSummary(val activeSince: java.time.Instant?, val todayMinutes: Int, val weekMinutes: Int, val totalHours: Double, val streak: Int)
+data class VisitSummary(val activeSince: java.time.Instant?, val todayMinutes: Int, val weekMinutes: Int, val totalHours: Double, val streak: Int, val bestStreak: Int)
 
 internal fun JSONObject.optStringOrNull(key: String): String? = if (!has(key) || isNull(key)) null else optString(key)
 
@@ -114,6 +114,9 @@ object Parse {
 
     fun visits(o: JSONObject) = VisitSummary(
         instant(o.optJSONObject("active"), "checkInAt"),
-        o.optInt("todayMinutes"), o.optInt("weekMinutes"), o.optDouble("totalHours", 0.0), o.optInt("streak"),
+        o.optInt("todayMinutes"), o.optInt("weekMinutes"), o.optDouble("totalHours", 0.0),
+        // the API returns streak as { current, best }
+        o.optJSONObject("streak")?.optInt("current") ?: o.optInt("streak"),
+        o.optJSONObject("streak")?.optInt("best") ?: 0,
     )
 }

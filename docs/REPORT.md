@@ -1,3 +1,55 @@
+# DTGym release (2026-11-29)
+
+## What changed
+- **Landing page.** A public page at `/` (signed in: `/welcome`) with about, features, coach, the Android app and community sections. It has ten original effects:
+  - liquid cursor reveal
+  - 3D flythrough
+  - click/drag momentum
+  - particle disintegration
+  - genie scroll
+  - 3D phone flip
+  - hyperspace footer
+  - clip-path reveal
+  - cylinder carousel
+  - agentic build
+
+  Every effect has a static fallback for reduced motion or missing WebGL. WebGL contexts are created only while their section is near the viewport and are released afterwards, so at most 2 are live.
+- **Coach day swaps.** The member writes something like "only 3 chest, 3 shoulder on Sunday". The coach then proposes a one-day workout from the gym library and keeps the trainer's sets where they exist. It applies only after one tap, and the trainer's plan is never edited.
+- **Wellness.** Water tracking with reminders (browser notifications; Android local alarms that work offline), a gym check-in timer, a streak that respects rest days, and body weight with BMI.
+- **Videos per muscle part.** 17 parts. Trainer-curated clips come first (YouTube Shorts accepted), then a cached, quota-aware Data API search on the backend. The upper chest default is `R2ANv-6JG3A`.
+- **Branding.** DTGym name and an original D/T plate logo on the site, admin and Android adaptive icon, plus a DTEmpire Discord watermark.
+- **Ops.**
+  - The code is on GitHub at `hyperdargo/DTGym` and the server deploys from git (`deploy/deploy.sh`).
+  - Secrets and data live in `~/dtgym-data`.
+  - Postgres is backed up nightly (`gym-backup.timer`, newest 7 kept).
+  - The APK is served at `/downloads/DTGym.apk`.
+
+## Verified
+- **Automated tests:**
+  - backend 87 (coverage gate passes)
+  - ui-core 8
+  - web 3 (new landing fallback test)
+  - admin 3
+  - secret scanner 2
+  - Android JVM 20 (new: water schedule, wellness parsing against the live response shapes)
+- **Landing page in headless Edge (hardware GPU):**
+  - every effect renders at 1440×900 and at 390×844 with touch emulation, with no console errors and no horizontal overflow;
+  - with reduced motion: 0 WebGL contexts and every fallback is shown.
+- **Live server (LAN and the tunnel):**
+  - `/`, `/login`, `/admin/` and `/api/health` respond;
+  - `/downloads/DTGym.apk` returns 2.6 MB with the APK MIME type; unknown files and path traversal return 404;
+  - the member API answers water, visits, parts and the upper-chest video;
+  - the coach turned the exact sentence above into a "Chest & Shoulders (your pick)" proposal for Sunday, which was then dismissed so no test data was left.
+- **Release APK:** signed (v2, `CN=DTGym`), label DTGym, version 1.0.0. The secret scan is clean across both bundles, the APKs and client sources. The live server secrets were checked against every tracked file before pushing: 0 matches.
+
+## Not verified
+- **Physical devices:** nothing has been run on a real phone yet (see `MANUAL_TESTS.md` L1–L4, A1–A5).
+- **Edge reloads:** headless SwiftShader Edge on the dev machine reloaded the page mid-scroll. That machine has an injected anti-fingerprinting script. The hardware-GPU runs did not reload.
+- **YouTube search:** off until `YOUTUBE_API_KEY` is set. Curated clips and the gym library still work.
+- **Reinstall needed:** the APK is signed with a new release key (`~/.android/dtgym-release.jks` on the build PC, not in the repo; back it up). Any earlier debug install must be uninstalled first.
+
+---
+
 # Sections 23–33: status report (2026-11-28)
 
 ## What works (automated tests passing)
@@ -65,5 +117,5 @@
 - **Live key values in the APK:** the APK scan passed, but no secret env vars were set in the scanning shell, so it only checked key patterns, env names and the provider host. Re-run `npm run scan:secrets` with `IAPI_API_KEY` exported to also confirm its value is absent.
 - **Model auto-update:** the auto-update policy has not seen a newly published model, because none appeared while testing. It is unit-tested with a fake provider.
 - **Not built (outside 23–33):** push-notification delivery for motivation messages (messages are stored and shown in-app), and the Memberships, Payments and Attendance pages (placeholder pages in admin).
-- **Release build:** the release build is minified with R8, but signing is not configured.
+- **Release build:** superseded by the 2026-11-29 release. The release APK is now signed.
 - **Key rotation:** the iAPI key shared in chat should be rotated. It was only ever passed inline as an env var and never written to disk.

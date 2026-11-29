@@ -5,6 +5,8 @@ After=network-online.target
 [Service]
 WorkingDirectory=%h/DTGym/apps/backend
 EnvironmentFile=%h/dtgym-data/.env
+# bind the API to loopback only; the web server proxies /api
+Environment=HOST=127.0.0.1
 ExecStart=/usr/bin/node dist/server.js
 Restart=on-failure
 RestartSec=3

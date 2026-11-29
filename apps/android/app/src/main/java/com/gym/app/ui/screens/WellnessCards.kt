@@ -53,7 +53,7 @@ fun GymTimerCard(api: ApiClient) {
             val since = v.activeSince
             if (since != null) Text(formatClock((now - since.toEpochMilli()) / 1000), style = MaterialTheme.typography.displaySmall)
             else Text("Not checked in", style = MaterialTheme.typography.titleLarge)
-            Text("Streak ${v.streak} day${if (v.streak == 1) "" else "s"} · today ${formatMinutes(v.todayMinutes)} · week ${formatMinutes(v.weekMinutes)} · ${v.totalHours} h total")
+            Text("Streak ${v.streak} day${if (v.streak == 1) "" else "s"} (best ${v.bestStreak}) · today ${formatMinutes(v.todayMinutes)} · week ${formatMinutes(v.weekMinutes)} · ${v.totalHours} h total")
             val act: suspend () -> VisitSummary = if (since != null) api::checkOut else api::checkIn
             Button(enabled = !busy, onClick = {
                 busy = true

@@ -74,3 +74,19 @@ It looks for:
 - the live values of secret env vars that are set in the scanning shell.
 
 It exits non-zero if it finds anything, or if a build artifact is missing.
+
+## DTGym release checks (2026-11-29)
+
+These need a real phone or a real GPU browser. Headless checks cannot cover them.
+
+| # | Check | Expected |
+|---|---|---|
+| L1 | Open https://gyms.ankitgupta.com.np/ on a desktop browser and move the mouse over the hero | The ember layer melts through and reveals "YOUR COACH IS READY". The copy stays readable. |
+| L2 | Scroll the whole landing page on a mid-range Android phone (Chrome) | Smooth scrolling, no reloads or blank sections. The flythrough, genie, particles and hyperspace all render. |
+| L3 | Turn on the OS "reduce motion" setting and reload | Static hero text, a feature card grid and no WebGL canvases. The page is noticeably shorter. |
+| L4 | Drag and flick a plate in "Throw some weight around" on touch | The plate follows your finger and keeps its momentum. Swiping elsewhere still scrolls the page. |
+| A1 | Download `/downloads/DTGym.apk` on Android 8+ and install it | It installs as **DTGym** with the orange D/T launcher icon. A themed (monochrome) icon appears on Android 13+. |
+| A2 | Home → "I'm at the gym", wait a minute, then "Check out" | The timer ticks. Today's minutes and the streak update and match the website's Health page. |
+| A3 | Home → "+250 ml", then wait until the next reminder (or set reminders to 15 min on the web Health page) | A "Time for water" notification appears with flight mode on. No notification arrives after the daily goal is reached. |
+| A4 | Coach → "Only 3 chest and 3 shoulder today" → "Use this workout" | The reply says the day was switched. Home shows "Your pick for today via the coach". The trainer's plan on the website is unchanged. |
+| A5 | Reboot the phone, then wait one reminder interval | Reminders keep firing (the receiver reschedules on BOOT_COMPLETED). |

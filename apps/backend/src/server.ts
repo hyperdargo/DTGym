@@ -38,7 +38,8 @@ async function main(): Promise<void> {
   seedDefaultPartVideos(ctx).catch((error: unknown) => app.log.warn({ error }, 'Default part videos not seeded'));
   if (!env.IAPI_API_KEY) app.log.warn('IAPI_API_KEY is not set: AI features will report as unavailable.');
   startScheduler(ctx, env.HEALTH_CHECK_INTERVAL_MIN, (reports) => app.log.info({ reports }, 'maintenance pass'));
-  await app.listen({ port: env.PORT, host: '0.0.0.0' });
+  // HOST=127.0.0.1 when a reverse proxy (scripts/serve-web.mjs) sits in front; 0.0.0.0 for dev/containers.
+  await app.listen({ port: env.PORT, host: process.env.HOST ?? '0.0.0.0' });
 }
 
 main().catch((error: unknown) => {

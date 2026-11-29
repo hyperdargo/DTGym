@@ -1,6 +1,7 @@
 [Unit]
 Description=DTGym web (member site, admin, APK downloads, /api proxy)
 After=gym-backend.service
+Wants=gym-backend.service
 
 [Service]
 WorkingDirectory=%h/DTGym
