@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { YouTubeEmbed } from '@gym/ui-core';
+import { api, type ChatAction } from '../api';
+
+type Status = 'idle' | 'busy' | 'applied' | 'dismissed' | 'error';
+
+function DayOverrideAction({ action }: { readonly action: Extract<ChatAction, { type: 'day_override' }> }) {
+  const [status, setStatus] = useState<Status>('idle');
+  const [error, setError] = useState('');
+  const run = async (verb: 'apply' | 'dismiss') => {
+    setStatus('busy');
+    try {
+      await api.post(`/api/coach/day-overrides/${action.overrideId}/${verb}`);
+      setStatus(verb === 'apply' ? 'applied' : 'dismissed');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not update the workout.');
+      setStatus('error');
+    }
+  };
+  if (status === 'applied') return <p className="notice" role="status">Done — {action.dayName} now uses “{action.title}”. <Link to="/workouts">Open workouts</Link></p>;
+  if (status === 'dismissed') return <p className="small muted">Kept your trainer's plan.</p>;
+  return (
+    <div className="row" style={{ marginTop: 8 }}>
+      <button className="btn primary" disabled={status === 'busy'} onClick={() => run('apply')}>Use this workout</button>
+      <button className="btn" disabled={status === 'busy'} onClick={() => run('dismiss')}>No thanks</button>
+      {status === 'error' && <span className="error small">{error}</span>}
+    </div>
+  );
+}
+
+function PartVideosAction({ action }: { readonly action: Extract<ChatAction, { type: 'part_videos' }> }) {
+  const [index, setIndex] = useState(0);
+  const current = action.videos[index];
+  if (!current) return null;
+  return (
+    <div className="stack" style={{ marginTop: 8 }}>
+      <YouTubeEmbed key={current.youtubeId} videoId={current.youtubeId} title={current.title || action.part.label} />
+      {action.videos.length > 1 && (
+        <div className="chips">
+          {action.videos.map((v, i) => <button key={v.youtubeId} className={`chip ${i === index ? 'active' : ''}`} onClick={() => setIndex(i)}>{v.title || `Video ${i + 1}`}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ChatActionView({ action }: { readonly action: ChatAction }) {
+  return action.type === 'day_override' ? <DayOverrideAction action={action} /> : <PartVideosAction action={action} />;
+}

@@ -1,0 +1,36 @@
+import { createApi } from '@gym/ui-core';
+
+export const api = createApi(import.meta.env.VITE_API_BASE ?? '');
+
+// Response shapes used by the member app (subset of backend records).
+export interface PlanExercise { exerciseId: string; sets: number; reps: number; targetWeightKg: number | null; notes: string }
+export interface PlanDay { dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[] }
+export interface Today { date: string; dayName: string; planId: string | null; planName: string | null; day: PlanDay | null; override: { id: string; source: 'ai' | 'member'; request: string; planDay: PlanDay | null } | null }
+export interface Exercise { id: string; name: string; muscleGroup: string; equipment: string; instructions: string; defaultVideoId: string | null }
+export interface LoggedSet { exerciseId: string; weightKg: number; reps: number; at: string }
+export interface Session { id: string; focus: string; startedAt: string; completedAt: string | null; sets: LoggedSet[] }
+export interface Track { id: string; title: string; artist: string; category: string; durationSec: number | null; mimeType: string }
+export interface MusicPlaylist { id: string; name: string; workoutFocus: string | null; shared: boolean; items: ({ source: 'library'; trackId: string } | { source: 'youtube'; playlistRef: string })[] }
+export interface YtPlaylist { id: string; youtubePlaylistId: string; title: string; thumbnailUrl: string; status: string; itemsKnown: boolean; items: { youtubeId: string; title: string }[] }
+export type Playback =
+  | { kind: 'native-stream'; url: string; mimeType: string }
+  | { kind: 'youtube-embed'; youtubePlaylistId: string; notice: string };
+export interface MusicOffer { offer: boolean; playlist?: MusicPlaylist; remembered?: boolean }
+export interface Video { id: string; youtubeId: string; title: string; description: string; channelTitle: string; status: string; thumbnailUrl: string }
+export type ChatAction =
+  | { type: 'day_override'; overrideId: string; date: string; dayName: string; title: string }
+  | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] };
+export interface ChatReply { threadId: string | null; content: string; intent: string; source: 'recorded' | 'ai' | 'safety'; exerciseRefs: { id: string; name: string }[]; model: { requested: string; served: string | null; fallback: boolean } | null; action?: ChatAction | null }
+
+export interface WellnessPrefs { waterGoalMl: number; remindersOn: boolean; reminderEveryMin: number; reminderStart: string; reminderEnd: string; heightCm: number | null }
+export interface WaterDay { date: string; totalMl: number; goalMl: number; percent: number; glasses: number; glassesGoal: number; logs: { id: string; ml: number; at: string }[]; prefs: WellnessPrefs; nextReminderAt: string | null }
+export interface VisitSummary {
+  active: { id: string; checkInAt: string; elapsedSec: number } | null;
+  todayMinutes: number; weekMinutes: number; monthMinutes: number; totalHours: number; visitCount: number;
+  streak: { current: number; best: number };
+  calendar: { date: string; minutes: number; visited: boolean; restDay: boolean }[];
+  recent: { id: string; checkInAt: string; checkOutAt: string | null; minutes: number; autoClosed: boolean }[];
+}
+export interface BodySummary { logs: { id: string; date: string; weightKg: number }[]; latest: { weightKg: number; date: string } | null; changeKg: number | null; heightCm: number | null; bmi: { value: number; category: string } | null; note: string }
+export interface DayOverride { id: string; date: string; dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[]; status: 'proposed' | 'active' | 'dismissed'; request: string }
+export interface PartVideos { part: { key: string; label: string }; videos: { youtubeId: string; title: string; channelTitle: string; source: string }[]; searchEnabled: boolean }

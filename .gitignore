@@ -1,0 +1,39 @@
+# dependencies + build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+apps/backend/src/generated/
+
+# secrets and local config — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+apps/android/keystore.properties
+apps/android/local.properties
+
+# runtime data
+storage/
+*.log
+*.dump
+*.sql.gz
+
+# Android build output and artifacts
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/build/
+apps/android/app/build/
+apps/android/app/release/
+*.apk
+*.aab
+
+# editors / OS / local agent settings
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+.claude/

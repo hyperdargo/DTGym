@@ -1,0 +1,6 @@
+[Unit]
+Description=DTGym PostgreSQL backup
+
+[Service]
+Type=oneshot
+ExecStart=%h/DTGym/deploy/backup-postgres.sh

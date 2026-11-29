@@ -1,0 +1,14 @@
+[Unit]
+Description=DTGym web (member site, admin, APK downloads, /api proxy)
+After=gym-backend.service
+
+[Service]
+WorkingDirectory=%h/DTGym
+Environment=WEB_PORT=9879 API_URL=http://127.0.0.1:9878 ADMIN_DIST=apps/admin/dist
+Environment=DOWNLOADS_DIR=%h/dtgym-data/downloads
+ExecStart=/usr/bin/node scripts/serve-web.mjs apps/web/dist
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

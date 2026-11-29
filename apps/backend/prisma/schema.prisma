@@ -1,0 +1,384 @@
+// PostgreSQL schema. Field names mirror src/store/*.ts so the generic Prisma repository maps 1:1.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  GYM_ADMIN
+  TRAINER
+  MEMBER
+}
+
+model Gym {
+  id        String   @id
+  name      String
+  timezone  String   @default("UTC")
+  aiEnabled Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id           String   @id
+  gymId        String
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role
+  trainerId    String?
+  profile      Json
+  aiSettings   Json
+  aiBlocked    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([gymId, role])
+}
+
+model Exercise {
+  id             String  @id
+  gymId          String?
+  name           String
+  muscleGroup    String
+  equipment      String
+  instructions   String
+  defaultVideoId String?
+
+  @@index([muscleGroup])
+}
+
+model Plan {
+  id           String   @id
+  gymId        String
+  memberId     String
+  trainerId    String?
+  name         String
+  version      Int
+  status       String
+  schedule     Json
+  trainerNotes String
+  createdAt    DateTime @default(now())
+
+  @@index([memberId, status])
+}
+
+model WorkoutSession {
+  id          String    @id
+  gymId       String
+  memberId    String
+  planId      String?
+  dayOfWeek   Int
+  focus       String
+  startedAt   DateTime
+  completedAt DateTime?
+  sets        Json
+  painReported Boolean  @default(false)
+  notes       String
+
+  @@index([memberId])
+}
+
+model AiProviderConfig {
+  id                   String   @id
+  gymId                String?  @unique
+  name                 String
+  kind                 String
+  baseUrl              String
+  credentialSource     String
+  encryptedKey         String?
+  enabled              Boolean
+  activeModel          String
+  previousWorkingModel String?
+  fallbackModels       String[]
+  pinned               Boolean
+  manualModels         String[]
+  timeoutMs            Int
+  maxRetries           Int
+  discovery            Json
+  policy               Json
+  health               Json
+  limits               Json
+  updatedAt            DateTime
+}
+
+model AiModelRecord {
+  id          String    @id
+  providerId  String
+  modelId     String
+  source      String
+  available   Boolean
+  metadata    Json
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+  lastTestOk  Boolean?
+  lastTestAt  DateTime?
+
+  @@unique([providerId, modelId])
+}
+
+model AiModelEvent {
+  id         String   @id
+  providerId String
+  type       String
+  modelId    String?
+  detail     String
+  actorId    String?
+  at         DateTime
+
+  @@index([providerId, at])
+}
+
+model AiRequestLog {
+  id               String   @id
+  providerId       String
+  gymId            String
+  memberId         String?
+  feature          String
+  requestedModel   String
+  servedModel      String?
+  ok               Boolean
+  status           Int?
+  latencyMs        Int
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  usedFallback     Boolean
+  cached           Boolean
+  error            String?
+  at               DateTime
+
+  @@index([providerId, at])
+  @@index([memberId, at])
+}
+
+model AiCacheEntry {
+  id          String   @id
+  text        String
+  servedModel String?
+  expiresAt   DateTime
+}
+
+model AdminNotification {
+  id      String   @id
+  gymId   String?
+  kind    String
+  message String
+  read    Boolean
+  at      DateTime
+}
+
+model ChatThread {
+  id        String   @id
+  memberId  String
+  title     String
+  createdAt DateTime
+  updatedAt DateTime
+
+  @@index([memberId])
+}
+
+model ChatMessage {
+  id       String   @id
+  threadId String
+  memberId String
+  role     String
+  content  String
+  meta     Json
+  at       DateTime
+
+  @@index([threadId])
+}
+
+model Recommendation {
+  id            String   @id
+  gymId         String
+  memberId      String
+  planId        String
+  kind          String
+  title         String
+  rationale     String
+  change        Json
+  status        String
+  decidedBy     String?
+  appliedPlanId String?
+  createdAt     DateTime
+
+  @@index([memberId, status])
+}
+
+model MotivationMessage {
+  id       String   @id
+  memberId String
+  trigger  String
+  text     String
+  source   String
+  at       DateTime
+
+  @@index([memberId, at])
+}
+
+model YoutubeVideo {
+  id                String    @id
+  gymId             String
+  youtubeId         String
+  title             String
+  description       String
+  thumbnailUrl      String
+  channelTitle      String
+  durationSec       Int?
+  embeddable        Boolean?
+  status            String
+  metadataSource    String
+  metadataFetchedAt DateTime?
+  muscleGroup       String
+  exerciseIds       String[]
+  addedBy           String
+  createdAt         DateTime
+
+  @@unique([gymId, youtubeId])
+}
+
+model YoutubePlaylist {
+  id                String    @id
+  gymId             String
+  ownerId           String
+  purpose           String
+  youtubePlaylistId String
+  title             String
+  thumbnailUrl      String
+  items             Json
+  itemsKnown        Boolean
+  status            String
+  refreshedAt       DateTime?
+  createdAt         DateTime
+}
+
+model QuotaDay {
+  id        String @id
+  unitsUsed Int
+}
+
+model Track {
+  id          String   @id
+  gymId       String
+  title       String
+  artist      String
+  category    String
+  durationSec Int?
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String
+  license     String
+  licenseNote String
+  uploadedBy  String
+  createdAt   DateTime
+
+  @@index([gymId])
+}
+
+model MusicPlaylist {
+  id           String   @id
+  gymId        String
+  ownerId      String
+  name         String
+  category     String?
+  workoutFocus String?
+  shared       Boolean
+  items        Json
+  createdAt    DateTime
+}
+
+model MusicPrefs {
+  id                     String  @id
+  playlistByFocus        Json
+  offerOnWorkoutStart    Boolean
+  lastWorkoutPlaylistId  String?
+  favorites              String[]
+  recent                 Json
+  offlineAutoCleanupDays Int
+}
+
+model DownloadGrant {
+  id       String   @id
+  memberId String
+  trackId  String
+  at       DateTime
+
+  @@index([memberId])
+}
+
+model DayOverride {
+  id        String   @id
+  gymId     String
+  memberId  String
+  date      String
+  dayOfWeek Int
+  title     String
+  focus     String
+  exercises Json
+  source    String
+  status    String
+  request   String
+  createdAt DateTime
+
+  @@index([memberId, date])
+}
+
+model WaterLog {
+  id       String   @id
+  memberId String
+  date     String
+  ml       Int
+  at       DateTime
+
+  @@index([memberId, date])
+}
+
+model WellnessPrefs {
+  id               String  @id
+  waterGoalMl      Int
+  remindersOn      Boolean
+  reminderEveryMin Int
+  reminderStart    String
+  reminderEnd      String
+  heightCm         Float?
+}
+
+model GymVisit {
+  id         String    @id
+  gymId      String
+  memberId   String
+  checkInAt  DateTime
+  checkOutAt DateTime?
+  autoClosed Boolean
+
+  @@index([memberId])
+}
+
+model BodyLog {
+  id       String   @id
+  memberId String
+  date     String
+  weightKg Float
+  at       DateTime
+
+  @@index([memberId])
+}
+
+model PartVideo {
+  id           String   @id
+  gymId        String?
+  part         String
+  youtubeId    String
+  title        String
+  channelTitle String
+  source       String
+  addedBy      String?
+  fetchedAt    DateTime
+
+  @@index([part])
+}

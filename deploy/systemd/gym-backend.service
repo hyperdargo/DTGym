@@ -1,0 +1,13 @@
+[Unit]
+Description=DTGym backend (Fastify API)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/DTGym/apps/backend
+EnvironmentFile=%h/dtgym-data/.env
+ExecStart=/usr/bin/node dist/server.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

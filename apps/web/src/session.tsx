@@ -1,0 +1,73 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { api } from './api';
+
+export interface Me {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  gymId: string;
+  aiSettings: AiSettings;
+}
+
+export interface AiSettings {
+  aiEnabled: boolean;
+  chatHistoryEnabled: boolean;
+  consent: { useWorkoutData: boolean; useProfile: boolean; useTrainerNotes: boolean; acceptedNoticeAt: string | null };
+  motivation: {
+    frequency: 'off' | 'low' | 'normal' | 'high';
+    personality: 'calm' | 'upbeat' | 'coach' | 'friendly';
+    quietHours: { start: string; end: string } | null;
+    notifications: Record<'morning' | 'preWorkout' | 'duringWorkout' | 'postWorkout' | 'inactivity', boolean>;
+  };
+}
+
+interface SessionApi {
+  me: Me | null;
+  loading: boolean;
+  login(email: string, password: string): Promise<void>;
+  logout(): void;
+  refresh(): Promise<void>;
+}
+
+const Ctx = createContext<SessionApi | null>(null);
+export const useSession = (): SessionApi => {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useSession outside provider');
+  return v;
+};
+
+export function SessionProvider({ children }: { readonly children: ReactNode }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [loading, setLoading] = useState(Boolean(api.token()));
+
+  const refresh = async () => {
+    try {
+      setMe(await api.get<Me>('/api/me'));
+    } catch {
+      setMe(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (api.token()) void refresh();
+  }, []);
+
+  const value: SessionApi = {
+    me,
+    loading,
+    async login(email, password) {
+      const res = await api.post<{ token: string; user: Me }>('/api/auth/login', { email, password });
+      api.setToken(res.token);
+      setMe(res.user);
+    },
+    logout() {
+      api.setToken(null);
+      setMe(null);
+    },
+    refresh,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

@@ -1,0 +1,64 @@
+import type { AppContext } from '../../core/context.js';
+import { activePlan, completedSessions, todaysWorkout } from '../../core/schedule.js';
+import type { Exercise, User } from '../../store/types.js';
+import { estimateOneRepMax, lastTopSet } from './stats.js';
+
+export type ContextPurpose = 'chat' | 'motivation' | 'summary' | 'recommendation' | 'progress';
+
+/**
+ * Builds the smallest context a request needs. Nothing identifying (email, name, ids) is sent.
+ * Workout history, profile and trainer notes are included only with the member's consent.
+ */
+export async function buildCoachContext(ctx: AppContext, member: User, purpose: ContextPurpose): Promise<Record<string, unknown>> {
+  const consent = member.aiSettings.consent;
+  const context: Record<string, unknown> = { purpose };
+  const exercises = new Map((await ctx.store.exercises.find()).map((e) => [e.id, e] as const));
+  const nameOf = (id: string) => exercises.get(id)?.name ?? 'exercise';
+
+  if (consent.useProfile) {
+    context.profile = {
+      goals: member.profile.goals,
+      experience: member.profile.experience,
+      equipment: member.profile.equipment,
+      preferredExercises: member.profile.preferredExercises,
+    };
+  }
+
+  const today = await todaysWorkout(ctx, member.id, member.gymId);
+  context.today = {
+    day: today.dayName,
+    workout: today.day
+      ? { title: today.day.title, focus: today.day.focus, exercises: today.day.exercises.map((e) => ({ name: nameOf(e.exerciseId), sets: e.sets, reps: e.reps, targetKg: e.targetWeightKg })) }
+      : 'rest day or no assigned plan',
+  };
+
+  const plan = await activePlan(ctx, member.id);
+  if (plan && consent.useTrainerNotes && plan.trainerNotes) context.trainerInstructions = plan.trainerNotes;
+  if (plan && purpose !== 'motivation') {
+    context.weeklySchedule = plan.schedule.map((d) => ({ dayOfWeek: d.dayOfWeek, title: d.title, focus: d.focus }));
+  }
+
+  if (consent.useWorkoutData) {
+    const sessions = await completedSessions(ctx, member.id);
+    const recent = sessions.slice(0, purpose === 'progress' ? 20 : 5);
+    context.recentSessions = recent.map((s) => ({
+      date: s.completedAt?.toISOString().slice(0, 10),
+      focus: s.focus,
+      sets: s.sets.length,
+    }));
+    if (purpose !== 'motivation') context.strength = strengthSnapshot(sessions, exercises);
+  } else {
+    context.note = 'Member has not consented to sharing workout history with the AI coach.';
+  }
+  return context;
+}
+
+function strengthSnapshot(sessions: Parameters<typeof lastTopSet>[0], exercises: ReadonlyMap<string, Exercise>) {
+  const ids = [...new Set(sessions.flatMap((s) => s.sets.map((set) => set.exerciseId)))].slice(0, 12);
+  return ids.flatMap((id) => {
+    const last = lastTopSet(sessions, id);
+    return last
+      ? [{ exercise: exercises.get(id)?.name ?? 'exercise', lastTopSet: `${last.weightKg} kg × ${last.reps}`, estimatedOneRepMaxKg: estimateOneRepMax(last.weightKg, last.reps) }]
+      : [];
+  });
+}

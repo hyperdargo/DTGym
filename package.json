@@ -1,0 +1,12 @@
+{
+  "name": "gym-platform",
+  "private": true,
+  "workspaces": ["packages/*", "apps/backend", "apps/web", "apps/admin"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "probe:iapi": "node scripts/probe-iapi.mjs",
+    "scan:secrets": "node scripts/secret-scan.mjs"
+  }
+}
