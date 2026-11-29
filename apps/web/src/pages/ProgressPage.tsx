@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Markdown } from '@gym/ui-core';
-import { api, type BodySummary } from '../api';
+import { api, type BodySummary, type StatsOverview } from '../api';
+import { KpiRow, MuscleCard, RANGES, RecordsCard, StreakCard, WeeklyCard, WeightCard } from '../components/StatsDashboard';
 import { CoachLink } from '../components/CoachLink';
 import { useAsync } from '../components/useAsync';
 import { WeightProgress } from '../components/WeightProgress';
@@ -12,6 +13,8 @@ interface Report {
 }
 
 export function ProgressPage() {
+  const [weeks, setWeeks] = useState<number>(12);
+  const stats = useAsync(() => api.get<StatsOverview>(`/api/stats?weeks=${weeks}`), [weeks]);
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const r = useAsync(() => api.get<Report>(`/api/coach/progress?period=${period}&ai=1`), [period]);
   const body = useAsync(() => api.get<BodySummary>('/api/body').catch(() => null));
@@ -21,10 +24,31 @@ export function ProgressPage() {
 
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      <header className="page-head">
+        <p className="eyebrow">Your numbers</p>
         <h1>Progress</h1>
+      </header>
+      <div className="filter-bar" role="group" aria-label="Date range">
+        {RANGES.map((r) => <button key={r.weeks} className={`chip ${weeks === r.weeks ? 'active' : ''}`} aria-pressed={weeks === r.weeks} onClick={() => setWeeks(r.weeks)}>Last {r.label}</button>)}
+      </div>
+      {stats.error && <p className="error">{stats.error}</p>}
+      {stats.loading && !stats.data && <div className="skeleton" style={{ height: 120 }} />}
+      {stats.data && (
+        <div className={`stats-board ${stats.loading ? 'refetching' : ''}`}>
+          <KpiRow s={stats.data} rangeLabel={RANGES.find((x) => x.weeks === weeks)?.label ?? `${weeks} weeks`} />
+          <div className="stats-grid">
+            <StreakCard s={stats.data} />
+            <WeeklyCard s={stats.data} />
+            <WeightCard s={stats.data} />
+            <MuscleCard s={stats.data} />
+            <RecordsCard s={stats.data} />
+          </div>
+        </div>
+      )}
+      <div className="row section-head" style={{ justifyContent: 'space-between' }}>
+        <h2>Coach report</h2>
         <div className="row" role="tablist">
-          {(['week', 'month'] as const).map((p) => <button key={p} role="tab" aria-selected={period === p} className={`btn ${period === p ? 'primary' : ''}`} onClick={() => setPeriod(p)}>{p === 'week' ? 'Weekly' : 'Monthly'}</button>)}
+          {(['week', 'month'] as const).map((p) => <button key={p} role="tab" aria-selected={period === p} className={`btn small ${period === p ? 'primary' : ''}`} onClick={() => setPeriod(p)}>{p === 'week' ? 'This week' : 'This month'}</button>)}
         </div>
       </div>
       {r.loading && <p className="muted">Loading…</p>}
@@ -55,7 +79,7 @@ export function ProgressPage() {
             {r.data.ai ? <Markdown text={r.data.ai.text} /> : <p className="muted small">AI summary unavailable — share workout data with the coach in Profile to enable it.</p>}
             <CoachLink question={`What should my next goals be based on this ${period}?`} label="Set next goals" />
           </section>
-          {bodyData && <WeightProgress data={bodyData} onChange={setBodyNow} />}
+          {bodyData && <WeightProgress data={bodyData} onChange={(b) => { setBodyNow(b); void stats.reload(); }} />}
         </div>
       )}
     </>

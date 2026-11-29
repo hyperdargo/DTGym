@@ -46,8 +46,37 @@ function PartVideosAction({ action }: { readonly action: Extract<ChatAction, { t
   );
 }
 
+function LogWorkoutAction({ action }: { readonly action: Extract<ChatAction, { type: 'log_workout' }> }) {
+  const [status, setStatus] = useState<Status>('idle');
+  const [result, setResult] = useState('');
+  const save = async () => {
+    setStatus('busy');
+    try {
+      const r = await api.post<{ kcal: number; minutes: number | null }>('/api/workouts/log-completed', {
+        date: action.date, minutes: action.minutes, cardioMinutes: action.cardioMinutes ?? null, title: action.title,
+        exercises: action.exercises.map(({ exerciseId, sets, reps, weightKg }) => ({ exerciseId, sets, reps, weightKg })),
+      });
+      setResult(`Saved. About ${r.kcal} kcal${r.minutes ? ` in ${r.minutes} min` : ''}.`);
+      setStatus('applied');
+    } catch (e) {
+      setResult(e instanceof Error ? e.message : 'Could not save the workout.');
+      setStatus('error');
+    }
+  };
+  if (status === 'applied') return <p className="notice" role="status">{result} <Link to="/progress">See your stats</Link></p>;
+  if (status === 'dismissed') return <p className="small muted">Not saved.</p>;
+  return (
+    <div className="row" style={{ marginTop: 8 }}>
+      <button className="btn primary" disabled={status === 'busy'} onClick={save}>Save workout</button>
+      <button className="btn" disabled={status === 'busy'} onClick={() => setStatus('dismissed')}>Not now</button>
+      {status === 'error' && <span className="error small">{result}</span>}
+    </div>
+  );
+}
+
 export function ChatActionView({ action }: { readonly action: ChatAction }) {
   if (action.type === 'day_override') return <DayOverrideAction action={action} />;
   if (action.type === 'weekly_plan') return <WeeklyPlanAction action={action} />;
+  if (action.type === 'log_workout') return <LogWorkoutAction action={action} />;
   return <PartVideosAction action={action} />;
 }

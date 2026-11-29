@@ -36,7 +36,15 @@ export async function buildCoachContext(ctx: AppContext, member: User, purpose: 
   const plan = await activePlan(ctx, member.id);
   if (plan && consent.useTrainerNotes && plan.trainerNotes) context.trainerInstructions = plan.trainerNotes;
   if (plan && purpose !== 'motivation') {
-    context.weeklySchedule = plan.schedule.map((d) => ({ dayOfWeek: d.dayOfWeek, title: d.title, focus: d.focus }));
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    context.weeklySchedule = {
+      planName: plan.name,
+      restDays: days.filter((_, i) => !plan.schedule.some((d) => d.dayOfWeek === i)),
+      days: [...plan.schedule].sort((a, b) => a.dayOfWeek - b.dayOfWeek).map((d) => ({
+        day: days[d.dayOfWeek], title: d.title, focus: d.focus,
+        exercises: d.exercises.map((e) => ({ name: nameOf(e.exerciseId), sets: e.sets, reps: e.reps, targetKg: e.targetWeightKg })),
+      })),
+    };
   }
 
   if (consent.useWorkoutData) {

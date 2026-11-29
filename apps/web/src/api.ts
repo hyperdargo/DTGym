@@ -24,7 +24,24 @@ export interface Video { id: string; youtubeId: string; title: string; descripti
 export type ChatAction =
   | { type: 'day_override'; overrideId: string; date: string; dayName: string; title: string }
   | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] }
-  | { type: 'weekly_plan'; name: string; schedule: PlanDay[]; replacesTrainerPlan: boolean };
+  | { type: 'weekly_plan'; name: string; schedule: PlanDay[]; replacesTrainerPlan: boolean }
+  | { type: 'log_workout'; date: string; dayName: string; title: string; minutes: number | null; cardioMinutes?: number | null; exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[] };
+
+export interface StatTotals { sessions: number; sets: number; volumeKg: number; kcal: number; minutes: number }
+export interface StatsOverview {
+  range: { weeks: number; from: string; to: string };
+  streak: { current: number; best: number };
+  activeDays: number;
+  totals: StatTotals;
+  previous: StatTotals;
+  weekly: (StatTotals & { weekStart: string })[];
+  days: { date: string; sets: number; minutes: number; active: boolean; restDay: boolean }[];
+  muscles: { group: string; sets: number; volumeKg: number }[];
+  records: { exerciseId: string; name: string; muscleGroup: string; best: { weightKg: number; reps: number; e1rmKg: number; date: string }; changePct: number | null; sessions: number; trend: { date: string; e1rmKg: number }[] }[];
+  weight: { logs: { date: string; weightKg: number }[]; startKg: number | null; latestKg: number | null; changeKg: number | null; rangeChangeKg: number | null; minKg: number | null; maxKg: number | null } | null;
+  bodyKg: number;
+  bodyKgMeasured: boolean;
+}
 export interface WeekViewDay { dayOfWeek: number; dayName: string; isToday: boolean; title: string | null; focus: string | null; exercises: { exerciseId: string; name: string; sets: number; reps: number; targetWeightKg: number | null }[] }
 export interface WeekView { planId: string | null; planName: string | null; selfMade: boolean; days: WeekViewDay[] }
 export interface RoutineProposal { name: string; schedule: PlanDay[]; text: string; replacesTrainerPlan: boolean }

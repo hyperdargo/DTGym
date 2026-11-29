@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gym.app.data.ApiClient
 import com.gym.app.data.DayOverrideOffer
+import com.gym.app.data.LogWorkoutOffer
 import com.gym.app.data.Parse
 import com.gym.app.ui.AppState
 import com.gym.app.ui.ChatLine
@@ -43,6 +44,7 @@ private val SUGGESTIONS = listOf(
     "Make Tuesday legs only",
     "Only 3 chest and 3 shoulder today",
     "How am I progressing?",
+    "I did today's workout in 1 hour, save it",
 )
 
 /**
@@ -64,7 +66,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
             val id = api.latestThreadId() ?: return@runCatching
             val history = api.threadMessages(id)
             state.threadId = id
-            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan) }
+            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan, m.logWorkout) }
         }
         state.chatLoaded = true
     }
@@ -84,7 +86,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                     when (e.type) {
                         "meta" -> {
                             state.threadId = e.threadId ?: state.threadId
-                            replaceLast { it.copy(offer = e.dayOverride, plan = e.weeklyPlan) }
+                            replaceLast { it.copy(offer = e.dayOverride, plan = e.weeklyPlan, log = e.logWorkout) }
                         }
                         "delta" -> replaceLast { it.copy(text = it.text + e.text.orEmpty()) }
                         "error" -> replaceLast { it.copy(text = e.error ?: "The AI coach is temporarily unavailable.") }
@@ -104,6 +106,16 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                 apply -> "Done. ${offer.dayName} now uses \"${offer.title}\"."
                 else -> "Kept your trainer's plan."
             }
+            state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(offerState = note) else l }
+        }
+    }
+
+    fun saveLog(index: Int, log: LogWorkoutOffer, save: Boolean) {
+        scope.launch {
+            val note = if (!save) "Not saved." else runCatching { api.logCompleted(log) }.fold(
+                { kcal -> "Saved. " + (kcal?.let { "About $it kcal burned. " } ?: "") + "See it on the Progress tab." },
+                { "Couldn't save: ${it.message ?: "try again"}" },
+            )
             state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(offerState = note) else l }
         }
     }
@@ -130,6 +142,13 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                             }
                         }
                         line.plan?.let { UsePlanButton(api, it.name, it.schedule, it.replacesTrainerPlan) }
+                        val log = line.log
+                        if (log != null && line.offerState == null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { saveLog(index, log, true) }) { Text("Save workout") }
+                                OutlinedButton(onClick = { saveLog(index, log, false) }) { Text("Not now") }
+                            }
+                        }
                         line.offerState?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }

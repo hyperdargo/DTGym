@@ -119,6 +119,17 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
         return Parse.proposal(post("/api/me/routine/setup", body) as JSONObject)
     }
 
+    // ---- Stats ---------------------------------------------------------------------------------
+    suspend fun stats(weeks: Int): StatsOverview = Parse.stats(get("/api/stats?weeks=$weeks") as JSONObject)
+
+    /** Saves the finished workout the coach proposed; returns the estimated calories. */
+    suspend fun logCompleted(o: LogWorkoutOffer): Int? {
+        val ex = JSONArray()
+        o.exercises.forEach { e -> ex.put(JSONObject().put("exerciseId", e.exerciseId).put("sets", e.sets).put("reps", e.reps).put("weightKg", e.weightKg)) }
+        val body = JSONObject().put("date", o.date).put("minutes", o.minutes ?: JSONObject.NULL).put("cardioMinutes", o.cardioMinutes ?: JSONObject.NULL).put("title", o.title.take(80)).put("exercises", ex)
+        return (post("/api/workouts/log-completed", body) as? JSONObject)?.let { if (it.isNull("kcal")) null else it.optInt("kcal") }
+    }
+
     // ---- Body weight -------------------------------------------------------------------------
     suspend fun body(): BodySummary = Parse.body(get("/api/body") as JSONObject)
     suspend fun setBodyTracking(on: Boolean): BodySummary = Parse.body(call(request("/api/body/consent").put(JSONObject().put("on", on).toString().toRequestBody(jsonType))) as JSONObject)

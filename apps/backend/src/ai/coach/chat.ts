@@ -14,6 +14,7 @@ import { describeProposal, parseAdjustRequest, proposeOverride } from '../../wel
 import { findPart } from '../../wellness/muscle-parts.js';
 import { proposeBodyAdjustment } from '../../wellness/body-stats.js';
 import { DIET_REFERRAL } from './safety.js';
+import { parseLogRequest, proposeLog, type LogProposal } from '../../wellness/log-workout.js';
 
 export interface ChatReply {
   readonly threadId: string | null;
@@ -29,7 +30,8 @@ export interface ChatReply {
 export type ChatAction =
   | { readonly type: 'day_override'; readonly overrideId: string; readonly date: string; readonly dayName: string; readonly title: string }
   | { readonly type: 'part_videos'; readonly part: { readonly key: string; readonly label: string }; readonly videos: readonly { readonly youtubeId: string; readonly title: string; readonly source: string }[] }
-  | { readonly type: 'weekly_plan'; readonly name: string; readonly schedule: readonly PlanDay[]; readonly replacesTrainerPlan: boolean };
+  | { readonly type: 'weekly_plan'; readonly name: string; readonly schedule: readonly PlanDay[]; readonly replacesTrainerPlan: boolean }
+  | ({ readonly type: 'log_workout' } & LogProposal);
 
 export async function listThreads(ctx: AppContext, member: User): Promise<ChatThread[]> {
   return (await ctx.store.chatThreads.find({ memberId: member.id })).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
@@ -139,6 +141,14 @@ async function localAnswer(ctx: AppContext, member: User, message: string): Prom
       return { content: `Updated routine:\n\n${proposal.text.split('\n').slice(1).join('\n')}`, intent, source: 'recorded',
         exerciseRefs: await exerciseRefs(ctx, proposal.text), model: null,
         action: { type: 'weekly_plan', name: proposal.name, schedule: proposal.schedule, replacesTrainerPlan: proposal.replacesTrainerPlan } };
+    }
+  }
+  if (intent === 'log_workout') {
+    const req = parseLogRequest(message);
+    if (req) {
+      const { text, proposal } = await proposeLog(ctx, member, req, message);
+      return { content: text, intent, source: 'recorded', exerciseRefs: await exerciseRefs(ctx, text), model: null,
+        ...(proposal ? { action: { type: 'log_workout' as const, ...proposal } } : {}) };
     }
   }
   if (intent === 'week_view') {

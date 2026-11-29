@@ -14,6 +14,7 @@ data class ChatLine(
     val text: String,
     val offer: DayOverrideOffer? = null,
     val plan: WeeklyPlanOffer? = null,
+    val log: com.gym.app.data.LogWorkoutOffer? = null,
     val offerState: String? = null,
 )
 

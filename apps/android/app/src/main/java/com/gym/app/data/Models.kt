@@ -22,7 +22,7 @@ data class PlanExercise(val exerciseId: String, val sets: Int, val reps: Int, va
 data class TodayWorkout(val dayName: String, val planName: String?, val title: String?, val focus: String?, val exercises: List<PlanExercise>, val swapped: Boolean = false)
 
 /** A coach stream event. [dayOverride] is set when the coach proposed a one-day workout swap. */
-data class CoachEvent(val type: String, val text: String?, val threadId: String?, val error: String?, val dayOverride: DayOverrideOffer? = null, val weeklyPlan: WeeklyPlanOffer? = null)
+data class CoachEvent(val type: String, val text: String?, val threadId: String?, val error: String?, val dayOverride: DayOverrideOffer? = null, val weeklyPlan: WeeklyPlanOffer? = null, val logWorkout: LogWorkoutOffer? = null)
 
 data class DayOverrideOffer(val id: String, val dayName: String, val title: String)
 
@@ -105,7 +105,7 @@ object Parse {
     fun coachEvent(json: String): CoachEvent {
         val o = JSONObject(json)
         val action = o.optJSONObject("action")
-        return CoachEvent(o.optString("type"), o.optStringOrNull("text"), o.optStringOrNull("threadId"), o.optStringOrNull("error"), dayOverride(action), weeklyPlan(action))
+        return CoachEvent(o.optString("type"), o.optStringOrNull("text"), o.optStringOrNull("threadId"), o.optStringOrNull("error"), dayOverride(action), weeklyPlan(action), logWorkout(action))
     }
 
     private fun instant(o: JSONObject?, key: String): java.time.Instant? =
@@ -166,6 +166,44 @@ object Parse {
         return WeeklyPlanOffer(a.optString("name", "My weekly routine"), a.getJSONArray("schedule").mapObjects(::planDay), a.optBoolean("replacesTrainerPlan"))
     }
 
+    /** The coach's "save the workout you did" offer; nothing is saved until the member taps Save. */
+    fun logWorkout(action: JSONObject?): LogWorkoutOffer? {
+        val a = action?.takeIf { it.optString("type") == "log_workout" } ?: return null
+        val exercises = a.optJSONArray("exercises")?.mapObjects {
+            LoggedExerciseDraft(it.getString("exerciseId"), it.optString("name"), it.getInt("sets"), it.getInt("reps"), it.optDouble("weightKg", 0.0))
+        }.orEmpty()
+        if (exercises.isEmpty()) return null
+        return LogWorkoutOffer(a.getString("date"), a.optString("dayName"), a.optString("title"), if (a.isNull("minutes")) null else a.optInt("minutes"), exercises, if (!a.has("cardioMinutes") || a.isNull("cardioMinutes")) null else a.optInt("cardioMinutes"))
+    }
+
+    fun stats(o: JSONObject): StatsOverview {
+        fun totals(t: JSONObject) = StatTotals(t.optInt("sessions"), t.optInt("sets"), t.optDouble("volumeKg", 0.0), t.optInt("kcal"), t.optInt("minutes"))
+        val s = o.getJSONObject("streak")
+        val w = o.optJSONObject("weight")
+        return StatsOverview(
+            weeks = o.optJSONObject("range")?.optInt("weeks") ?: 12,
+            streak = s.optInt("current"), bestStreak = s.optInt("best"), activeDays = o.optInt("activeDays"),
+            totals = totals(o.getJSONObject("totals")), previous = totals(o.getJSONObject("previous")),
+            weekly = o.getJSONArray("weekly").mapObjects { WeekStat(it.getString("weekStart"), totals(it)) },
+            days = o.getJSONArray("days").mapObjects { DayStat(it.getString("date"), it.optInt("sets"), it.optInt("minutes"), it.optBoolean("active"), it.optBoolean("restDay")) },
+            muscles = o.getJSONArray("muscles").mapObjects { MuscleStat(it.getString("group"), it.optInt("sets"), it.optDouble("volumeKg", 0.0)) },
+            records = o.getJSONArray("records").mapObjects { r ->
+                val b = r.getJSONObject("best")
+                RecordStat(
+                    r.getString("exerciseId"), r.optString("name"), r.optString("muscleGroup"),
+                    b.optDouble("weightKg", 0.0), b.optInt("reps"), b.optDouble("e1rmKg", 0.0), b.optString("date"),
+                    optDouble(r, "changePct"), r.optJSONArray("trend")?.mapObjects { it.optDouble("e1rmKg", 0.0) }.orEmpty(),
+                )
+            },
+            weight = w?.let { x ->
+                WeightStat(
+                    x.optJSONArray("logs")?.mapObjects { WeightLog(it.getString("date"), it.getDouble("weightKg")) }.orEmpty(),
+                    optDouble(x, "latestKg"), optDouble(x, "changeKg"), optDouble(x, "rangeChangeKg"), optDouble(x, "minKg"), optDouble(x, "maxKg"),
+                )
+            },
+        )
+    }
+
     fun planDay(d: JSONObject) = PlanDayDraft(
         d.getInt("dayOfWeek"), d.optString("title"), d.optString("focus", "general"),
         d.getJSONArray("exercises").mapObjects { PlanExercise(it.getString("exerciseId"), it.getInt("sets"), it.getInt("reps"), optDouble(it, "targetWeightKg"), it.optString("notes")) },
@@ -175,7 +213,7 @@ object Parse {
 
     fun chatMessage(o: JSONObject): ChatHistoryMessage {
         val action = o.optJSONObject("meta")?.optJSONObject("action")
-        return ChatHistoryMessage(o.optString("role") == "user", o.optString("content"), dayOverride(action), weeklyPlan(action))
+        return ChatHistoryMessage(o.optString("role") == "user", o.optString("content"), dayOverride(action), weeklyPlan(action), logWorkout(action))
     }
 
     fun week(o: JSONObject) = WeekView(
@@ -262,4 +300,24 @@ data class WeekProgress(val sessions: Int, val planned: Int, val sets: Int, val 
 data class WeightLog(val date: String, val weightKg: Double)
 data class BodySummary(val consent: Boolean, val logs: List<WeightLog>, val changeKg: Double?, val trendKgPerWeek: Double?, val bmi: String?, val careNote: String)
 
-data class ChatHistoryMessage(val fromMember: Boolean, val text: String, val dayOverride: DayOverrideOffer?, val weeklyPlan: WeeklyPlanOffer?)
+data class ChatHistoryMessage(val fromMember: Boolean, val text: String, val dayOverride: DayOverrideOffer?, val weeklyPlan: WeeklyPlanOffer?, val logWorkout: LogWorkoutOffer? = null)
+
+data class LoggedExerciseDraft(val exerciseId: String, val name: String, val sets: Int, val reps: Int, val weightKg: Double)
+data class LogWorkoutOffer(val date: String, val dayName: String, val title: String, val minutes: Int?, val exercises: List<LoggedExerciseDraft>, val cardioMinutes: Int? = null)
+
+data class StatTotals(val sessions: Int, val sets: Int, val volumeKg: Double, val kcal: Int, val minutes: Int)
+data class WeekStat(val weekStart: String, val totals: StatTotals)
+data class DayStat(val date: String, val sets: Int, val minutes: Int, val active: Boolean, val restDay: Boolean)
+data class MuscleStat(val group: String, val sets: Int, val volumeKg: Double)
+data class RecordStat(
+    val exerciseId: String, val name: String, val muscleGroup: String,
+    val weightKg: Double, val reps: Int, val e1rmKg: Double, val date: String,
+    val changePct: Double?, val trend: List<Double>,
+)
+data class WeightStat(val logs: List<WeightLog>, val latestKg: Double?, val changeKg: Double?, val rangeChangeKg: Double?, val minKg: Double?, val maxKg: Double?)
+data class StatsOverview(
+    val weeks: Int, val streak: Int, val bestStreak: Int, val activeDays: Int,
+    val totals: StatTotals, val previous: StatTotals,
+    val weekly: List<WeekStat>, val days: List<DayStat>, val muscles: List<MuscleStat>,
+    val records: List<RecordStat>, val weight: WeightStat?,
+)

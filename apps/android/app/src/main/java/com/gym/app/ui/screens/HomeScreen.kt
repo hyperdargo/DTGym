@@ -39,6 +39,7 @@ fun HomeScreen(api: ApiClient, me: Me?, onCoach: () -> Unit, onWorkout: () -> Un
     val today = rememberLoad { api.today() }
     val week = rememberLoad { runCatching { api.weekProgress() }.getOrNull() }
     val visits = rememberLoad { runCatching { api.visits() }.getOrNull() }
+    val stats = rememberLoad { runCatching { api.stats(4) }.getOrNull() }
     val body = rememberLoad { runCatching { api.body() }.getOrNull() }
     val motivation = rememberLoad { runCatching { api.latestMotivation() }.getOrNull() }
     val date = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH))
@@ -71,15 +72,15 @@ fun HomeScreen(api: ApiClient, me: Me?, onCoach: () -> Unit, onWorkout: () -> Un
 
         Text("This week", style = MaterialTheme.typography.titleMedium)
         val w = (week.state as? Load.Ready)?.value
-        val v = (visits.state as? Load.Ready)?.value
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(w?.let { "${it.sessions}/${it.planned}" } ?: "—", "workouts", Modifier.weight(1f))
-            StatTile(v?.let { "${it.streak}" } ?: "—", "day streak", Modifier.weight(1f))
+            StatTile(w?.let { "${it.sets}" } ?: "—", "sets logged", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(w?.let { "${it.sets}" } ?: "—", "sets logged", Modifier.weight(1f))
+            StatTile((visits.state as? Load.Ready)?.value?.let { com.gym.app.data.StatsMath.hours(it.weekMinutes) } ?: "—", "gym time", Modifier.weight(1f))
             StatTile(w?.let { fmtKg(it.volumeKg) } ?: "—", "volume", Modifier.weight(1f), unit = "kg")
         }
+        (stats.state as? Load.Ready)?.value?.let { s -> if (s.days.isNotEmpty()) StreakCard(s, compact = true) }
         val b = (body.state as? Load.Ready)?.value
         if (b != null && b.consent && b.logs.isNotEmpty()) {
             Card(onClick = onProgress, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {

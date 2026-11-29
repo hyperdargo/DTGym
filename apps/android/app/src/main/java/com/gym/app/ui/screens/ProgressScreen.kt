@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.gym.app.data.ApiClient
 import com.gym.app.data.BodySummary
 import com.gym.app.data.WeightLog
+import com.gym.app.data.StatsMath
+import com.gym.app.ui.components.LineChart
+import com.gym.app.ui.components.LinePoint
 import com.gym.app.ui.components.Load
 import com.gym.app.ui.components.LoadView
 import com.gym.app.ui.components.Section
@@ -58,7 +62,8 @@ fun weeklyRows(logs: List<WeightLog>): List<WeekRow> {
 
 @Composable
 fun ProgressScreen(api: ApiClient) {
-    val week = rememberLoad { runCatching { api.weekProgress() }.getOrNull() }
+    var weeks by rememberSaveable { mutableStateOf(12) }
+    val stats = rememberLoad(weeks) { api.stats(weeks) }
     val body = rememberLoad { api.body() }
     var current by remember { mutableStateOf<BodySummary?>(null) }
     var kg by remember { mutableStateOf("") }
@@ -68,11 +73,13 @@ fun ProgressScreen(api: ApiClient) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Progress", style = MaterialTheme.typography.headlineMedium)
-        (week.state as? Load.Ready)?.value?.let { w ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("${w.sessions}/${w.planned}", "workouts this week", Modifier.weight(1f))
-                StatTile(fmtKg(w.volumeKg), "volume", Modifier.weight(1f), "kg")
-            }
+        RangeChips(weeks) { weeks = it }
+        LoadView(stats.state) { s ->
+            KpiGrid(s)
+            StreakCard(s)
+            WeeklyCard(s)
+            MuscleCard(s)
+            RecordsCard(s)
         }
         LoadView(body.state) { loaded ->
             val b = current ?: loaded
@@ -99,7 +106,7 @@ fun ProgressScreen(api: ApiClient) {
                             if (n == null || n < 25 || n > 350) { error = "Enter a weight between 25 and 350 kg."; return@Button }
                             busy = true
                             scope.launch {
-                                runCatching { api.logDailyWeight(n) }.onSuccess { current = it; kg = ""; error = null }.onFailure { error = it.message }
+                                runCatching { api.logDailyWeight(n) }.onSuccess { current = it; kg = ""; error = null; stats.reload() }.onFailure { error = it.message }
                                 busy = false
                             }
                         }) { Text("Log today") }
@@ -126,20 +133,5 @@ fun ProgressScreen(api: ApiClient) {
 }
 
 @Composable
-private fun WeightChart(logs: List<WeightLog>) {
-    if (logs.size < 2) { Text("Log on two different days to see a chart.", style = MaterialTheme.typography.bodySmall); return }
-    val color = MaterialTheme.colorScheme.primary
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val ys = logs.map { it.weightKg }
-    val lo = ys.min() - 1; val hi = ys.max() + 1
-    Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = "Weight from ${fmtKg(ys.first())} to ${fmtKg(ys.last())} kg" }) {
-        val step = size.width / (logs.size - 1)
-        val y = { v: Double -> (size.height - ((v - lo) / (hi - lo)) * size.height).toFloat() }
-        drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 2f)
-        val path = Path()
-        ys.forEachIndexed { i, v -> if (i == 0) path.moveTo(0f, y(v)) else path.lineTo(i * step, y(v)) }
-        drawPath(path, color, style = Stroke(width = 5f))
-        ys.forEachIndexed { i, v -> drawCircle(color, 7f, Offset(i * step, y(v))) }
-    }
-    Row { Text(logs.first().date, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall); Text(logs.last().date, style = MaterialTheme.typography.labelSmall) }
-}
+private fun WeightChart(logs: List<WeightLog>) =
+    LineChart(logs.map { LinePoint(StatsMath.shortDate(it.date), it.weightKg) }, "kg", "Body weight")

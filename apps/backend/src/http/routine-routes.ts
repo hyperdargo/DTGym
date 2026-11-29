@@ -9,6 +9,8 @@ import { logWeight } from '../wellness/body.js';
 import { setBodyConsent } from '../wellness/body-stats.js';
 import { updateWellnessPrefs } from '../wellness/hydration.js';
 import { loadSuggestions } from '../wellness/training-insights.js';
+import { statsOverview } from '../wellness/stats-overview.js';
+import { saveLoggedWorkout } from '../wellness/log-workout.js';
 import { applyOwnPlan, experienceFor, proposeWeek, routineFromAnswers, weekView } from '../wellness/routine-service.js';
 
 const ok = <T>(data: T) => ({ success: true, data });
@@ -50,6 +52,24 @@ export function registerRoutineRoutes(app: FastifyInstance, ctx: AppContext): vo
   app.get('/api/workouts/suggestions', async (req) => {
     const actor = await actorFrom(ctx, req);
     return ok(await loadSuggestions(ctx, actor));
+  });
+
+  app.post('/api/workouts/log-completed', limited, async (req) => {
+    const actor = await actorFrom(ctx, req);
+    const body = parse(z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      minutes: z.number().int().min(1).max(300).nullable().default(null),
+      cardioMinutes: z.number().int().min(1).max(300).nullable().default(null),
+      title: z.string().trim().max(80).default('Workout'),
+      exercises: z.array(z.object({ exerciseId: z.string().max(64), sets: z.number().int().min(1).max(10), reps: z.number().int().min(1).max(50), weightKg: z.number().min(0).max(1000) })).min(1).max(20),
+    }), req.body);
+    return ok(await saveLoggedWorkout(ctx, actor, body));
+  });
+
+  app.get('/api/stats', async (req) => {
+    const actor = await actorFrom(ctx, req);
+    const { weeks } = parse(z.object({ weeks: z.coerce.number().int().min(4).max(52).default(12) }), req.query ?? {});
+    return ok(await statsOverview(ctx, actor, weeks));
   });
 
   app.post('/api/me/plan', limited, async (req) => {
