@@ -1,6 +1,7 @@
 package com.gym.app.ui.components
 
 import android.annotation.SuppressLint
+import com.gym.app.BuildConfig
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Column
@@ -24,20 +25,26 @@ private class WebViewRef {
     var view: WebView? = null
 }
 
+/**
+ * YouTube refuses embeds that don't say which site they're on (player error 153, a blank player),
+ * so the page is hosted under the gym's own origin and sends it as the referrer.
+ */
+private val EMBED_ORIGIN: String = BuildConfig.API_BASE_URL.trimEnd('/').let { u -> Regex("^(https?://[^/]+)").find(u)?.value ?: "https://localhost" }
+
 private val ID = Regex("^[A-Za-z0-9_-]{6,64}$")
 
 /** Builds a page that hosts only the official YouTube IFrame player, unmodified. */
-internal fun embedHtml(videoId: String?, playlistId: String?): String {
+internal fun embedHtml(videoId: String?, playlistId: String?, origin: String = EMBED_ORIGIN): String {
     val video = videoId?.takeIf { ID.matches(it) }
     val list = playlistId?.takeIf { ID.matches(it) }
     val src = when {
-        video != null -> "https://www.youtube-nocookie.com/embed/$video?playsinline=1&rel=0"
-        list != null -> "https://www.youtube-nocookie.com/embed/videoseries?list=$list&playsinline=1&rel=0"
+        video != null -> "https://www.youtube-nocookie.com/embed/$video?playsinline=1&rel=0&origin=$origin"
+        list != null -> "https://www.youtube-nocookie.com/embed/videoseries?list=$list&playsinline=1&rel=0&origin=$origin"
         else -> "about:blank"
     }
     return """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head>
-<body><iframe src="$src" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>"""
+<body><iframe src="$src" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>"""
 }
 
 /**
@@ -74,7 +81,7 @@ fun YouTubePlayer(videoId: String? = null, playlistId: String? = null, modifier:
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
                     webChromeClient = WebChromeClient()
-                    loadDataWithBaseURL("https://localhost", embedHtml(videoId, playlistId), "text/html", "utf-8", null)
+                    loadDataWithBaseURL("$EMBED_ORIGIN/", embedHtml(videoId, playlistId), "text/html", "utf-8", null)
                     ref.view = this
                 }
             },

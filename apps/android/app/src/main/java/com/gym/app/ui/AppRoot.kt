@@ -1,15 +1,16 @@
 package com.gym.app.ui
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -23,8 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -33,8 +32,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gym.app.GymApplication
-import com.gym.app.playback.PlayerConnection
-import com.gym.app.ui.components.MiniPlayer
 import com.gym.app.data.Me
 import com.gym.app.ui.screens.AdminScreen
 import com.gym.app.ui.screens.CoachScreen
@@ -42,8 +39,10 @@ import com.gym.app.ui.screens.ExerciseDetailScreen
 import com.gym.app.ui.screens.ExercisesScreen
 import com.gym.app.ui.screens.HomeScreen
 import com.gym.app.ui.screens.LoginScreen
-import com.gym.app.ui.screens.MusicScreen
+import com.gym.app.ui.screens.PlanEditorScreen
 import com.gym.app.ui.screens.ProfileScreen
+import com.gym.app.ui.screens.ProgressScreen
+import com.gym.app.ui.screens.RoutineSetupScreen
 import com.gym.app.ui.screens.WorkoutsScreen
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -54,19 +53,20 @@ private val TABS = listOf(
     Tab("home", "Home", Icons.Filled.Home),
     Tab("workouts", "Workouts", Icons.Filled.FitnessCenter),
     Tab("exercises", "Exercises", Icons.AutoMirrored.Filled.LibraryBooks),
-    Tab("music", "Music", Icons.Filled.MusicNote),
+    Tab("progress", "Progress", Icons.AutoMirrored.Filled.ShowChart),
     Tab("profile", "Profile", Icons.Filled.Person),
 )
 
 @Composable
-fun AppRoot(app: GymApplication, player: PlayerConnection) {
+fun AppRoot(app: GymApplication) {
     var signedIn by remember { mutableStateOf(app.api.signedIn) }
     UpdatePrompt(app.api.serverBaseUrl) // also before sign-in, so nobody is stuck on an old build
     if (!signedIn) {
         LoginScreen(app.api) { signedIn = true }
         return
     }
-    LaunchedEffect(Unit) { runCatching { player.connect() } }
+    // Survives tab switches: the open workout and the coach chat.
+    val state = remember { AppState() }
     var me by remember { mutableStateOf<Me?>(null) }
     LaunchedEffect(Unit) { me = runCatching { app.api.me() }.getOrNull() }
     // Members see member tabs only; staff also get the admin dashboard.
@@ -82,38 +82,45 @@ fun AppRoot(app: GymApplication, player: PlayerConnection) {
 
     Scaffold(
         floatingActionButton = {
-            if (current != "coach" && current != "admin") {
+            if (current in setOf("home", "workouts", "exercises", "progress")) {
                 ExtendedFloatingActionButton(onClick = { go("coach") }, icon = { Icon(Icons.Filled.AutoAwesome, null) }, text = { Text("AI Coach") })
             }
         },
         bottomBar = {
-            Column {
-                MiniPlayer(player)
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = current == tab.route,
-                            onClick = { go(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(tab.label) },
-                        )
-                    }
+            NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = current == tab.route,
+                        onClick = { go(tab.route) },
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(tab.label) },
+                    )
                 }
             }
         },
     ) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
-            composable("home") { HomeScreen(app.api, onCoach = { go("coach") }, onWorkout = { go("workouts") }) }
-            composable("workouts") { WorkoutsScreen(app, player) }
+            composable("home") { HomeScreen(app.api, me, onCoach = { go("coach") }, onWorkout = { go("workouts") }, onProgress = { go("progress") }) }
+            composable("workouts") {
+                WorkoutsScreen(
+                    app, state,
+                    onOpenExercise = { id -> nav.navigate("exercise/$id") },
+                    onEditWeek = { nav.navigate("plan-edit") },
+                    onSetup = { nav.navigate("routine-setup") },
+                )
+            }
+            composable("plan-edit") { PlanEditorScreen(app.api) { nav.popBackStack() } }
+            composable("routine-setup") { RoutineSetupScreen(app.api) { nav.popBackStack() } }
             composable("exercises") { ExercisesScreen(app.api) { id -> nav.navigate("exercise/$id") } }
             composable("exercise/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 ExerciseDetailScreen(app.api, entry.arguments?.getString("id").orEmpty())
             }
-            composable("music") { MusicScreen(app, player) }
-            composable("coach") { CoachScreen(app.api) }
+            composable("progress") { ProgressScreen(app.api) }
+            composable("coach") { CoachScreen(app.api, state) }
             composable("profile") {
                 ProfileScreen(app, me, onMeChanged = { me = it }) {
                     app.api.signOut()
+                    state.clearAll()
                     me = null
                     signedIn = false
                 }

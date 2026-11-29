@@ -11,7 +11,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -81,57 +80,53 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
         session.save(data.getString("token"))
     }
 
-    suspend fun tracks(): List<Track> = (get("/api/music/tracks") as JSONArray).mapObjects(Parse::track)
-
-    suspend fun playlists(): List<PlaylistSummary> = (get("/api/music/playlists") as JSONArray).mapObjects {
-        PlaylistSummary(it.getString("id"), it.getString("name"), it.optStringOrNull("category"), it.optStringOrNull("workoutFocus"))
-    }
-
-    suspend fun playlistPlayback(id: String): List<PlaybackEntry> {
-        val data = get("/api/music/playlists/$id/playback") as JSONObject
-        val tracks = data.getJSONArray("tracks").mapObjects(Parse::track)
-        var nativeIndex = 0
-        return data.getJSONArray("queue").mapObjects { q ->
-            if (q.getString("kind") == "native-stream") {
-                PlaybackEntry.Native(tracks[nativeIndex++], absolute(q.getString("url")))
-            } else {
-                PlaybackEntry.YouTube(q.getString("youtubePlaylistId"), q.optString("notice"))
-            }
-        }
-    }
-
-    /** Short-lived signed URL. purpose=download also records the member's download grant. */
-    suspend fun streamUrl(trackId: String, purpose: String = "stream"): String =
-        absolute((get("/api/music/tracks/$trackId/stream-url?purpose=$purpose") as JSONObject).getString("url"))
-
-    suspend fun releaseDownload(trackId: String) {
-        delete("/api/music/downloads/$trackId")
-    }
-
-    suspend fun cleanupDays(): Int = (get("/api/music/prefs") as JSONObject).optInt("offlineAutoCleanupDays", 0)
-
-    suspend fun setCleanupDays(days: Int) {
-        val body = JSONObject().put("offlineAutoCleanupDays", days.coerceIn(0, 365))
-        call(request("/api/music/prefs").patch(body.toString().toRequestBody(jsonType)))
-    }
-
-    suspend fun recordPlay(trackId: String) {
-        runCatching { post("/api/music/plays/$trackId") }
-    }
-
     suspend fun today(): TodayWorkout = Parse.today(get("/api/workouts/today") as JSONObject)
 
     suspend fun exercises(): List<Exercise> = (get("/api/exercises") as JSONArray).mapObjects(Parse::exercise)
 
-    suspend fun exerciseVideos(id: String): List<Video> = (get("/api/exercises/$id/videos") as JSONArray).mapObjects(Parse::video)
+    /** The endpoint returns { exercise, defaultVideoId, videos: [...] }. */
+    suspend fun exerciseVideos(id: String): List<Video> = Parse.exerciseVideos(get("/api/exercises/$id/videos") as JSONObject)
 
-    /** The playlist to offer when a workout with this focus starts, or null when none / offers are off. */
-    suspend fun workoutOffer(focus: String): PlaylistSummary? {
-        val data = get("/api/music/workout-offer?focus=" + java.net.URLEncoder.encode(focus, "UTF-8")) as JSONObject
-        if (!data.optBoolean("offer")) return null
-        val p = data.getJSONObject("playlist")
-        return PlaylistSummary(p.getString("id"), p.getString("name"), p.optStringOrNull("category"), p.optStringOrNull("workoutFocus"))
+    // ---- Training ----------------------------------------------------------------------------
+    suspend fun week(): WeekView = Parse.week(get("/api/workouts/week") as JSONObject)
+    suspend fun suggestions(): Suggestions = Parse.suggestions(get("/api/workouts/suggestions") as JSONObject)
+    suspend fun startWorkout(): WorkoutSession = Parse.session((post("/api/workouts/start") as JSONObject).getJSONObject("session"))
+    suspend fun logSet(sessionId: String, exerciseId: String, weightKg: Double, reps: Int): WorkoutSession =
+        Parse.session(post("/api/workouts/$sessionId/sets", JSONObject().put("exerciseId", exerciseId).put("weightKg", weightKg).put("reps", reps)) as JSONObject)
+    suspend fun finishWorkout(sessionId: String, pain: Boolean): WorkoutSummary =
+        Parse.summary((post("/api/workouts/$sessionId/complete", JSONObject().put("painReported", pain)) as JSONObject).getJSONObject("summary"))
+    suspend fun weekProgress(): WeekProgress = Parse.weekProgress(get("/api/coach/progress?period=week&ai=0") as JSONObject)
+
+    /** Saves a routine as the member's own plan; returns the new week. */
+    suspend fun savePlan(name: String, schedule: List<PlanDayDraft>): WeekView {
+        val days = JSONArray()
+        schedule.forEach { d ->
+            val ex = JSONArray()
+            d.exercises.forEach { e ->
+                ex.put(JSONObject().put("exerciseId", e.exerciseId).put("sets", e.sets).put("reps", e.reps).put("targetWeightKg", e.targetWeightKg ?: JSONObject.NULL).put("notes", ""))
+            }
+            days.put(JSONObject().put("dayOfWeek", d.dayOfWeek).put("title", d.title).put("focus", d.focus).put("exercises", ex))
+        }
+        return Parse.week(post("/api/me/plan", JSONObject().put("name", name).put("schedule", days)) as JSONObject)
     }
+
+    suspend fun routineSetup(a: RoutineAnswers): RoutineProposal {
+        val body = JSONObject().put("gymDays", JSONArray(a.gymDays)).put("trainingMonths", a.trainingMonths).put("goal", a.goal).put("saveBodyStats", a.saveBodyStats)
+        a.heightCm?.let { body.put("heightCm", it) }
+        a.weightKg?.let { body.put("weightKg", it) }
+        a.birthYear?.let { body.put("birthYear", it) }
+        a.sex?.let { body.put("sex", it) }
+        return Parse.proposal(post("/api/me/routine/setup", body) as JSONObject)
+    }
+
+    // ---- Body weight -------------------------------------------------------------------------
+    suspend fun body(): BodySummary = Parse.body(get("/api/body") as JSONObject)
+    suspend fun setBodyTracking(on: Boolean): BodySummary = Parse.body(call(request("/api/body/consent").put(JSONObject().put("on", on).toString().toRequestBody(jsonType))) as JSONObject)
+    suspend fun logDailyWeight(kg: Double): BodySummary = Parse.body(post("/api/body", JSONObject().put("weightKg", kg).put("tune", false)) as JSONObject)
+
+    // ---- Coach history -----------------------------------------------------------------------
+    suspend fun latestThreadId(): String? = (get("/api/coach/threads") as JSONArray).let { if (it.length() == 0) null else it.getJSONObject(0).getString("id") }
+    suspend fun threadMessages(id: String): List<ChatHistoryMessage> = (get("/api/coach/threads/$id") as JSONArray).mapObjects(Parse::chatMessage)
 
     suspend fun waterToday(): WaterToday = Parse.water(get("/api/water/today") as JSONObject)
     suspend fun addWater(ml: Int): WaterToday = Parse.water(post("/api/water", JSONObject().put("ml", ml)) as JSONObject)
@@ -169,31 +164,4 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
             }
         }
     }.flowOn(Dispatchers.IO)
-
-    /** Downloads to [target], reporting progress 0..1. Writes a temp file first so partial files never play. */
-    suspend fun download(url: String, target: File, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        val tmp = File(target.parentFile, target.name + ".part")
-        http.newCall(Request.Builder().url(url).build()).execute().use { res ->
-            val body = res.body
-            if (!res.isSuccessful || body == null) throw ApiException(res.code, "Download failed (${res.code})")
-            val total = body.contentLength().coerceAtLeast(1)
-            body.byteStream().use { input ->
-                tmp.outputStream().use { out ->
-                    val buffer = ByteArray(64 * 1024)
-                    var read = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        read += n
-                        onProgress((read.toFloat() / total).coerceAtMost(1f))
-                    }
-                }
-            }
-        }
-        if (!tmp.renameTo(target)) {
-            tmp.delete()
-            throw IOException("Could not save download")
-        }
-    }
 }

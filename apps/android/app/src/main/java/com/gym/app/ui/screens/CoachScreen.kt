@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AssistChip
@@ -14,8 +16,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,43 +32,66 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gym.app.data.ApiClient
 import com.gym.app.data.DayOverrideOffer
-import androidx.compose.material3.OutlinedButton
+import com.gym.app.data.Parse
+import com.gym.app.ui.AppState
+import com.gym.app.ui.ChatLine
 import kotlinx.coroutines.launch
 
-data class ChatLine(val fromMember: Boolean, val text: String, val offer: DayOverrideOffer? = null, val offerState: String? = null)
+private val SUGGESTIONS = listOf(
+    "What is today's workout?",
+    "Show my weekly routine",
+    "Make Tuesday legs only",
+    "Only 3 chest and 3 shoulder today",
+    "How am I progressing?",
+)
 
-private val SUGGESTIONS = listOf("What is today's workout?", "Only 3 chest and 3 shoulder today", "How am I progressing?")
-
-/** AI Coach chat. Replies stream from the backend; the app never contacts the AI provider. */
+/**
+ * AI Coach chat. Replies stream from the backend; the app never contacts the AI provider.
+ * The conversation lives in [AppState] (survives tab switches) and is restored from the server's
+ * history when the app starts, so it no longer vanishes.
+ */
 @Composable
-fun CoachScreen(api: ApiClient) {
-    var lines by remember { mutableStateOf(listOf<ChatLine>()) }
+fun CoachScreen(api: ApiClient, state: AppState) {
     var input by remember { mutableStateOf("") }
-    var threadId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val lines = state.chat
+
+    LaunchedEffect(Unit) {
+        if (state.chatLoaded || lines.isNotEmpty()) return@LaunchedEffect
+        runCatching {
+            val id = api.latestThreadId() ?: return@runCatching
+            val history = api.threadMessages(id)
+            state.threadId = id
+            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan) }
+        }
+        state.chatLoaded = true
+    }
     LaunchedEffect(lines.size, lines.lastOrNull()?.text?.length) { if (lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex) }
+
+    fun replaceLast(fn: (ChatLine) -> ChatLine) { state.chat = state.chat.dropLast(1) + fn(state.chat.last()) }
 
     fun send(text: String) {
         val message = text.trim()
         if (message.isEmpty() || busy) return
         input = ""
         busy = true
-        lines = lines + ChatLine(true, message) + ChatLine(false, "")
+        state.chat = state.chat + ChatLine(true, message) + ChatLine(false, "")
         scope.launch {
             runCatching {
-                api.coachStream(message, threadId).collect { e ->
+                api.coachStream(message, state.threadId).collect { e ->
                     when (e.type) {
                         "meta" -> {
-                            threadId = e.threadId ?: threadId
-                            if (e.dayOverride != null) lines = lines.dropLast(1) + lines.last().copy(offer = e.dayOverride)
+                            state.threadId = e.threadId ?: state.threadId
+                            replaceLast { it.copy(offer = e.dayOverride, plan = e.weeklyPlan) }
                         }
-                        "delta" -> lines = lines.dropLast(1) + ChatLine(false, lines.last().text + e.text.orEmpty())
-                        "error" -> lines = lines.dropLast(1) + ChatLine(false, e.error ?: "The AI coach is temporarily unavailable.")
+                        "delta" -> replaceLast { it.copy(text = it.text + e.text.orEmpty()) }
+                        "error" -> replaceLast { it.copy(text = e.error ?: "The AI coach is temporarily unavailable.") }
                     }
                 }
-            }.onFailure { lines = lines.dropLast(1) + ChatLine(false, it.message ?: "The AI coach is temporarily unavailable.") }
+                replaceLast { it.copy(text = Parse.plain(it.text)) }
+            }.onFailure { err -> replaceLast { it.copy(text = err.message ?: "The AI coach is temporarily unavailable.") } }
             busy = false
         }
     }
@@ -72,23 +99,26 @@ fun CoachScreen(api: ApiClient) {
     fun answer(index: Int, offer: DayOverrideOffer, apply: Boolean) {
         scope.launch {
             val result = runCatching { if (apply) api.applyDayOverride(offer.id) else api.dismissDayOverride(offer.id) }
-            val state = when {
+            val note = when {
                 result.isFailure -> "Couldn't update: ${result.exceptionOrNull()?.message ?: "try again"}"
                 apply -> "Done. ${offer.dayName} now uses \"${offer.title}\"."
                 else -> "Kept your trainer's plan."
             }
-            lines = lines.mapIndexed { i, l -> if (i == index) l.copy(offerState = state) else l }
+            state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(offerState = note) else l }
         }
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("AI Coach", style = MaterialTheme.typography.headlineSmall)
-        Text("Guidance only — not medical advice. For pain or injury, see a healthcare professional.", style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("AI Coach", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            if (lines.isNotEmpty()) TextButton(onClick = { state.chat = emptyList(); state.threadId = null }) { Text("New chat") }
+        }
+        Text("Guidance only, not medical advice. For pain or injury, see a healthcare professional.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(lines) { index, line ->
                 Card(
-                    colors = if (line.fromMember) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
-                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = if (line.fromMember) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth(if (line.fromMember) 0.88f else 1f).padding(start = if (line.fromMember) 36.dp else 0.dp),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(line.text.ifEmpty { "…" })
@@ -99,13 +129,14 @@ fun CoachScreen(api: ApiClient) {
                                 OutlinedButton(onClick = { answer(index, offer, false) }) { Text("No thanks") }
                             }
                         }
+                        line.plan?.let { UsePlanButton(api, it.name, it.schedule, it.replacesTrainerPlan) }
                         line.offerState?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
         }
         if (lines.isEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { SUGGESTIONS.take(2).forEach { s -> AssistChip(onClick = { send(s) }, label = { Text(s) }) } }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(SUGGESTIONS) { s -> AssistChip(onClick = { send(s) }, label = { Text(s) }) } }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(input, { input = it.take(2000) }, Modifier.weight(1f), placeholder = { Text("Ask your coach") })
