@@ -119,9 +119,12 @@ fun YouTubePlayer(videoId: String? = null, playlistId: String? = null, modifier:
     LaunchedEffect(videoId) { thumbnailUrl(videoId)?.let { thumb = loadThumb(it) } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val frame = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)
+        val box = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        val frame = box.clip(RoundedCornerShape(12.dp)).background(Color.Black)
         if (playing && embed != null) {
-            EmbedView(embed, frame)
+            // No clip or layer on the player itself: the video picture is drawn on its own surface,
+            // and clipping or an off-screen layer leaves sound with a black picture.
+            EmbedView(embed, box)
         } else {
             Box(frame.clickable(enabled = embed != null) { playing = true }, contentAlignment = Alignment.Center) {
                 thumb?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -172,14 +175,13 @@ private fun EmbedView(url: String, modifier: Modifier) {
         modifier = modifier,
         factory = { ctx ->
             WebView(ctx).apply {
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 setBackgroundColor(android.graphics.Color.BLACK)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false // the tap on the thumbnail was the gesture
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
-                webChromeClient = WebChromeClient()
+                webChromeClient = FullscreenChrome(ctx)
                 webViewClient = object : WebViewClient() {
                     // Stay on the player; anything else (YouTube logo, "watch on YouTube") opens outside.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -194,4 +196,36 @@ private fun EmbedView(url: String, modifier: Modifier) {
             }
         },
     )
+}
+
+/** Lets the player's fullscreen button work: the video view is shown over the whole activity. */
+private class FullscreenChrome(private val context: android.content.Context) : WebChromeClient() {
+    private var custom: View? = null
+    private var callback: CustomViewCallback? = null
+
+    private fun activity(): android.app.Activity? {
+        var c = context
+        while (c is android.content.ContextWrapper) {
+            if (c is android.app.Activity) return c
+            c = c.baseContext
+        }
+        return null
+    }
+
+    override fun onShowCustomView(view: View, cb: CustomViewCallback) {
+        val decor = activity()?.window?.decorView as? android.widget.FrameLayout ?: return cb.onCustomViewHidden()
+        custom?.let { decor.removeView(it) }
+        view.setBackgroundColor(android.graphics.Color.BLACK)
+        decor.addView(view, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        custom = view
+        callback = cb
+    }
+
+    override fun onHideCustomView() {
+        val decor = activity()?.window?.decorView as? android.widget.FrameLayout
+        custom?.let { decor?.removeView(it) }
+        custom = null
+        callback?.onCustomViewHidden()
+        callback = null
+    }
 }
