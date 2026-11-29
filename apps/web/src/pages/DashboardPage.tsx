@@ -22,51 +22,62 @@ export function DashboardPage() {
   const week = useAsync(() => api.get<Progress>('/api/coach/progress?period=week&ai=0'));
   const name = (id: string) => exercises.data?.find((e) => e.id === id)?.name ?? '…';
 
+  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const w = week.data?.recorded;
+
   return (
     <>
-      <h1>Hi {me?.name.split(' ')[0]}</h1>
+      <header className="page-head">
+        <p className="eyebrow">{dateLabel}</p>
+        <h1>Hi {me?.name.split(' ')[0]}</h1>
+      </header>
       {motivation.data?.delivered && motivation.data.message && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <strong>Today’s note</strong>
-            <span className={`tag ${motivation.data.message.source === 'ai' ? 'ai' : ''}`}>{motivation.data.message.source === 'ai' ? 'AI coach' : 'Coach'}</span>
-          </div>
-          <Markdown text={motivation.data.message.text} />
-        </div>
+        <aside className="note-band" aria-label="Today’s note">
+          <span className={`tag ${motivation.data.message.source === 'ai' ? 'ai' : ''}`}>{motivation.data.message.source === 'ai' ? 'AI coach' : 'Coach'}</span>
+          <div className="note-text"><Markdown text={motivation.data.message.text} /></div>
+        </aside>
       )}
       <div className="grid">
-        <section className="card">
+        <section className="card hero">
           <h2>Today {today.data && <span className="muted small">{today.data.dayName}</span>}</h2>
-          {today.loading && <p className="muted">Loading…</p>}
+          {today.loading && <div className="skeleton" style={{ height: 96 }} />}
           {today.error && <p className="error">{today.error}</p>}
-          {today.data && !today.data.day && <p className="muted">{today.data.planId ? 'Rest day — recovery counts too.' : 'No plan assigned yet.'}</p>}
+          {today.data && !today.data.day && (
+            <div className="stack">
+              <p className="hero-title">{today.data.planId ? 'Rest day' : 'No plan yet'}</p>
+              <p className="muted">{today.data.planId ? 'Recovery counts too. Fancy something light anyway?' : 'Your trainer hasn’t assigned a plan. You can still log a free workout.'}</p>
+              <div className="row"><Link className="btn" to="/workouts">Log a free workout</Link><CoachLink question="What should I train today?" /></div>
+            </div>
+          )}
           {today.data?.day && (
             <>
               <OverrideBanner today={today.data} onReverted={() => void today.reload()} />
-              <p><strong>{today.data.day.title}</strong> <span className="tag">{today.data.day.focus}</span></p>
-              <ul>{today.data.day.exercises.map((e) => <li key={e.exerciseId}>{name(e.exerciseId)} — {e.sets}×{e.reps}{e.targetWeightKg ? ` @ ${e.targetWeightKg} kg` : ''}</li>)}</ul>
-              <div className="row"><Link className="btn primary" to="/workouts">Start workout</Link><CoachLink question="What should I train today?" /></div>
+              <p className="hero-title">{today.data.day.title} <span className="tag">{today.data.day.focus}</span></p>
+              <ol className="ex-list">{today.data.day.exercises.map((e) => <li key={e.exerciseId}><span>{name(e.exerciseId)}</span><span className="num">{e.sets}×{e.reps}{e.targetWeightKg ? ` · ${e.targetWeightKg} kg` : ''}</span></li>)}</ol>
+              <div className="row"><Link className="btn primary lg" to="/workouts">Start workout</Link><CoachLink question="What should I train today?" /></div>
             </>
           )}
         </section>
         <section className="card">
           <h2>This week <span className="tag recorded">Recorded</span></h2>
-          {week.data ? (
+          {w ? (
             <div className="stack">
-              <div><strong>{week.data.recorded.sessions}</strong> of {week.data.recorded.plannedSessions} planned sessions</div>
-              <div>Consistency: <strong>{week.data.recorded.consistencyPct ?? '—'}%</strong></div>
-              <div>Volume: <strong>{week.data.recorded.totalVolumeKg} kg</strong></div>
-              <div className="row"><Link className="btn" to="/progress">Full progress</Link><CoachLink question="Summarize my week" label="Weekly summary" /></div>
+              <div className="stats">
+                <div className="stat"><span className="stat-num">{w.sessions}<small>/{w.plannedSessions}</small></span><span className="stat-label">sessions</span></div>
+                <div className="stat"><span className="stat-num">{w.consistencyPct ?? '—'}<small>%</small></span><span className="stat-label">consistency</span></div>
+                <div className="stat"><span className="stat-num">{w.totalVolumeKg.toLocaleString()}<small>kg</small></span><span className="stat-label">volume</span></div>
+              </div>
+              <div className="row"><Link className="link" to="/progress">Full progress →</Link><CoachLink question="Summarize my week" label="Weekly summary" /></div>
             </div>
-          ) : <p className="muted">Loading…</p>}
+          ) : <div className="skeleton" style={{ height: 88 }} />}
         </section>
         <BodyCheckInCard />
         <GymTimerCard />
         <WaterCard />
         <section className="card">
           <h2>AI Coach</h2>
-          <p className="muted">Ask about your plan or form, or tell it what you can do today, e.g. “I can only do 3 chest and 3 shoulder today”.</p>
-          <Link className="btn primary" to="/coach">Open AI Coach</Link>
+          <p className="muted">Ask about your plan or form, or say what you can manage today, like “only 3 chest and 3 shoulder today”.</p>
+          <Link className="btn" to="/coach">Ask the coach →</Link>
         </section>
       </div>
     </>

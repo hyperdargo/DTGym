@@ -100,14 +100,15 @@ export function CoachPage() {
             <button className="btn ghost small" aria-label={`Delete ${t.title}`} onClick={() => remove(t.id)}>✕</button>
           </div>
         ))}
-        <p className="small muted" style={{ marginTop: 12 }}><Link to="/profile">Privacy &amp; AI settings</Link></p>
+        <p className="small" style={{ marginTop: 12 }}><Link className="link" to="/profile">Privacy &amp; chat history</Link></p>
       </aside>
       <section className="card conv">
         <div className="msgs" aria-live="polite">
           {msgs.length === 0 && (
-            <div>
-              <h2>AI Coach</h2>
-              <p className="muted">Answers about your plan come straight from your assigned schedule. Other answers are AI-generated — check with your trainer before big changes.</p>
+            <div className="coach-empty">
+              <p className="eyebrow">AI coach</p>
+              <h1>What are we training?</h1>
+              <p className="muted">Plan answers come straight from your assigned schedule. Everything else is AI-generated, so check big changes with your trainer.</p>
             </div>
           )}
           {msgs.map((m) => (

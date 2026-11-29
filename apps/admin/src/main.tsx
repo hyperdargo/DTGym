@@ -13,23 +13,19 @@ import { OverviewPage } from './pages/OverviewPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { VideoManagementPage } from './pages/VideoManagementPage';
 import { WorkoutPlannerPage } from './pages/WorkoutPlannerPage';
+import '@fontsource/anton/400.css';
+import '@fontsource-variable/inter-tight';
 import './styles.css';
+import { openMemberApp } from './member-app';
 
 
-const NAV: [string, string][] = [
-  ['/', 'Overview'], ['/members', 'Members'], ['/trainers', 'Trainers'], ['/planner', 'Workout Planner'],
-  ['/exercises', 'Exercise Library'], ['/videos', 'Video Management'], ['/music', 'Music Library'], ['/ai', 'AI Management'],
-  ['/memberships', 'Memberships'], ['/payments', 'Payments'], ['/attendance', 'Attendance'], ['/analytics', 'Analytics'], ['/settings', 'Settings'], ['/account', 'My account'],
+const NAV_GROUPS: { label: string; items: [string, string, boolean?][] }[] = [
+  { label: 'Gym', items: [['/', 'Overview'], ['/analytics', 'Analytics'], ['/settings', 'Settings']] },
+  { label: 'People', items: [['/members', 'Members'], ['/trainers', 'Trainers']] },
+  { label: 'Training', items: [['/planner', 'Workout planner'], ['/exercises', 'Exercise library'], ['/videos', 'Videos'], ['/music', 'Music library'], ['/ai', 'AI management']] },
+  { label: 'Business', items: [['/memberships', 'Memberships', true], ['/payments', 'Payments', true], ['/attendance', 'Attendance', true]] },
+  { label: 'You', items: [['/account', 'My account']] },
 ];
-
-/** Opens the main site signed in as the same person, so staff can log their own workouts. */
-function openMemberApp(): void {
-  const token = api.token();
-  if (token) {
-    try { window.sessionStorage.setItem('gym.session', token); } catch { /* the site will ask to sign in */ }
-  }
-  window.location.assign('/');
-}
 
 function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const [email, setEmail] = useState('');
@@ -72,9 +68,16 @@ function AdminApp() {
     <div className="shell">
       <nav className="side" aria-label="Admin">
         <div className="brand"><DTGymLogo size={24} /> <span style={{ opacity: 0.6, fontWeight: 600 }}>Admin</span></div>
+        <button type="button" className="nav-admin" onClick={() => openMemberApp('/workouts')}>Train as me ↗</button>
         <div className="nav">
-          {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
-          <button type="button" className="nav-admin" onClick={openMemberApp}>Train (member app) ↗</button>
+          {NAV_GROUPS.map((g) => (
+            <div key={g.label} className="nav-group">
+              <span className="nav-label">{g.label}</span>
+              {g.items.map(([to, label, soon]) => (
+                <NavLink key={to} to={to} end={to === '/'}>{label}{soon && <span className="soon">soon</span>}</NavLink>
+              ))}
+            </div>
+          ))}
         </div>
       </nav>
       <main className="main">
