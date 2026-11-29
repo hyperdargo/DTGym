@@ -1,3 +1,4 @@
+import { ensureExerciseDemoVideos } from './media/demo-videos.js';
 import { createOpenAiClient } from './ai/provider/openai-client.js';
 import { loadEnv } from './config/env.js';
 import type { AppContext } from './core/context.js';
@@ -36,6 +37,8 @@ async function main(): Promise<void> {
   const added = await ensureCatalog(ctx);
   if (added > 0) app.log.info(`Added ${added} exercises to the platform catalog`);
   seedDefaultPartVideos(ctx).catch((error: unknown) => app.log.warn({ error }, 'Default part videos not seeded'));
+  const demos = await ensureExerciseDemoVideos(ctx);
+  if (demos > 0) app.log.info(`Linked ${demos} exercise demo videos`);
   if (!env.IAPI_API_KEY) app.log.warn('IAPI_API_KEY is not set: AI features will report as unavailable.');
   startScheduler(ctx, env.HEALTH_CHECK_INTERVAL_MIN, (reports) => app.log.info({ reports }, 'maintenance pass'));
   // HOST=127.0.0.1 when a reverse proxy (scripts/serve-web.mjs) sits in front; 0.0.0.0 for dev/containers.

@@ -23,6 +23,23 @@ export interface PartVideoView {
 /** Platform defaults the project owner chose (verified via oEmbed when seeded). */
 export const DEFAULT_PART_VIDEOS: readonly { part: string; youtubeId: string }[] = [
   { part: 'upper-chest', youtubeId: 'R2ANv-6JG3A' },
+  { part: 'upper-chest', youtubeId: 'jPLdzuHckI8' },
+  { part: 'mid-chest', youtubeId: '4Y2ZdHCOXok' },
+  { part: 'lower-chest', youtubeId: '2z8JmcrW-As' },
+  { part: 'front-delts', youtubeId: 'gzDawZwDC6Y' },
+  { part: 'side-delts', youtubeId: 'XPPfnSEATJA' },
+  { part: 'rear-delts', youtubeId: 'FqfYvaRgKyM' },
+  { part: 'lats', youtubeId: 'SALxEARiMkw' },
+  { part: 'upper-back', youtubeId: 'kBWAon7ItDw' },
+  { part: 'lower-back', youtubeId: 'H8Swl1N-uis' },
+  { part: 'biceps', youtubeId: 'kwG2ipFRgfo' },
+  { part: 'triceps', youtubeId: 'Rc7-euA8FDI' },
+  { part: 'quads', youtubeId: 'gcNh17Ckjgg' },
+  { part: 'hamstrings', youtubeId: '_oyxCn2iSjU' },
+  { part: 'glutes', youtubeId: 'xDmFkJxPzeM' },
+  { part: 'calves', youtubeId: 'esdQSIxteQg' },
+  { part: 'abs', youtubeId: 'Pr1ieGZ5atk' },
+  { part: 'cardio', youtubeId: 'EZ7OkjYGhdY' },
 ];
 
 export async function seedDefaultPartVideos(ctx: AppContext): Promise<number> {
@@ -31,7 +48,7 @@ export async function seedDefaultPartVideos(ctx: AppContext): Promise<number> {
     if (await ctx.store.partVideos.findOne({ gymId: null, part: d.part, youtubeId: d.youtubeId })) continue;
     const meta = await fetchVideoMeta(ctx, d.youtubeId);
     if (meta.status === 'deleted' || meta.status === 'private' || meta.status === 'unavailable') continue;
-    await ctx.store.partVideos.insert({ id: newId(), gymId: null, part: d.part, youtubeId: d.youtubeId, title: meta.title || 'Upper chest demo', channelTitle: meta.channelTitle, source: 'curated', addedBy: null, fetchedAt: ctx.now() });
+    await ctx.store.partVideos.insert({ id: newId(), gymId: null, part: d.part, youtubeId: d.youtubeId, title: meta.title || `${partByKey(d.part)?.label ?? 'Exercise'} demo`, channelTitle: meta.channelTitle, source: 'curated', addedBy: null, fetchedAt: ctx.now() });
     added++;
   }
   return added;
