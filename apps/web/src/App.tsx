@@ -10,6 +10,7 @@ import { HealthPage } from './pages/HealthPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { WeightPage } from './pages/WeightPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { WorkoutsPage } from './pages/WorkoutsPage';
 import { isStaffRole, openAdminDashboard, useSession } from './session';
@@ -22,6 +23,7 @@ const NAV = [
   ['/workouts', 'Workouts'],
   ['/exercises', 'Exercise Library'],
   ['/progress', 'Progress'],
+  ['/weight', 'Weight'],
   ['/health', 'Health'],
   ['/coach', 'AI Coach'],
   ['/profile', 'Profile'],
@@ -62,6 +64,7 @@ export function App() {
           <Route path="/exercises" element={<ExercisesPage />} />
           <Route path="/exercises/:id" element={<ExerciseDetailPage />} />
           <Route path="/progress" element={<ProgressPage />} />
+          <Route path="/weight" element={<WeightPage />} />
           <Route path="/coach" element={<CoachPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/health" element={<HealthPage />} />

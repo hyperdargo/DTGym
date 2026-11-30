@@ -42,6 +42,7 @@ import com.gym.app.ui.screens.LoginScreen
 import com.gym.app.ui.screens.PlanEditorScreen
 import com.gym.app.ui.screens.ProfileScreen
 import com.gym.app.ui.screens.ProgressScreen
+import com.gym.app.ui.screens.WeightScreen
 import com.gym.app.ui.screens.RoutineSetupScreen
 import com.gym.app.ui.screens.WorkoutsScreen
 
@@ -115,7 +116,8 @@ fun AppRoot(app: GymApplication) {
             composable("exercise/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 ExerciseDetailScreen(app.api, entry.arguments?.getString("id").orEmpty())
             }
-            composable("progress") { ProgressScreen(app.api) }
+            composable("progress") { ProgressScreen(app.api, onWeight = { nav.navigate("weight") }) }
+            composable("weight") { WeightScreen(app.api) }
             composable("coach") { CoachScreen(app.api, state) }
             composable("profile") {
                 ProfileScreen(app, me, onMeChanged = { me = it }) {

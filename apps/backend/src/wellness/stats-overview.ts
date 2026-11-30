@@ -8,6 +8,8 @@ import type { WorkoutSession } from '../store/types.js';
 import { computeStreak, visitMinutes } from './visits.js';
 import { bodyWeightFor, estimateSessionKcal } from './training-insights.js';
 import { getWellnessPrefs } from './hydration.js';
+import { buildAchievements } from './achievements.js';
+import { bmi } from './body.js';
 
 export interface StatsInput {
   readonly today: string;
@@ -148,12 +150,13 @@ export async function statsOverview(ctx: AppContext, member: { id: string; gymId
   const tz = await memberTimezone(ctx, member.gymId);
   const now = ctx.now();
   const plan = await activePlan(ctx, member.id);
-  const [sessions, visits, exercises, prefs, body] = await Promise.all([
+  const [sessions, visits, exercises, prefs, body, water] = await Promise.all([
     ctx.store.sessions.find({ memberId: member.id }),
     ctx.store.gymVisits.find({ memberId: member.id }),
     ctx.store.exercises.find({}),
     getWellnessPrefs(ctx, member.id),
     bodyWeightFor(ctx, member.id),
+    ctx.store.waterLogs.find({ memberId: member.id }),
   ]);
   const minutes = new Map<string, number>();
   for (const v of visits) {
@@ -161,16 +164,37 @@ export async function statsOverview(ctx: AppContext, member: { id: string; gymId
     minutes.set(d, (minutes.get(d) ?? 0) + visitMinutes(v, now));
   }
   const weightLogs = prefs.bodyConsent ? (await ctx.store.bodyLogs.find({ memberId: member.id })).map((l) => ({ date: l.date, weightKg: l.weightKg })) : null;
+  const today = localDateIn(now, tz);
+  const isRestDay = (weekday: number) => (plan ? planDayFor(plan, weekday) === null : false);
+  const dated = sessions.filter((s) => s.sets.length > 0).map((s) => ({ date: localDateIn(s.startedAt, tz), session: s }));
+  const stats = buildStats({
+    today, weeks, sessions: dated, visitMinutesByDate: minutes, isRestDay, bodyKg: body.kg,
+    exercises: new Map(exercises.map((e) => [e.id, { name: e.name, muscleGroup: e.muscleGroup }])),
+    weightLogs,
+  });
+  const waterByDate = new Map<string, number>();
+  for (const w of water) waterByDate.set(w.date, (waterByDate.get(w.date) ?? 0) + w.ml);
+  const latestKg = stats.weight?.latestKg ?? null;
   return {
-    ...buildStats({
-      today: localDateIn(now, tz),
-      weeks,
-      sessions: sessions.filter((s) => s.sets.length > 0).map((s) => ({ date: localDateIn(s.startedAt, tz), session: s })),
-      visitMinutesByDate: minutes,
-      isRestDay: (weekday) => (plan ? planDayFor(plan, weekday) === null : false),
-      bodyKg: body.kg,
-      exercises: new Map(exercises.map((e) => [e.id, { name: e.name, muscleGroup: e.muscleGroup }])),
+    ...stats,
+    weight: stats.weight && {
+      ...stats.weight,
+      heightCm: prefs.heightCm,
+      bmi: latestKg !== null ? bmi(latestKg, prefs.heightCm) : null,
+      /** Last 10 entries, newest first, all time (the chart only covers the chosen range). */
+      recent: [...(weightLogs ?? [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10),
+    },
+    achievements: buildAchievements({
+      today,
+      workouts: dated.map(({ date, session }) => ({ date, sets: session.sets })),
+      muscleOf: new Map(exercises.map((e) => [e.id, e.muscleGroup])),
+      visits: visits.map((v) => ({ date: localDateIn(v.checkInAt, tz), minutes: visitMinutes(v, now) })),
+      bestStreak: stats.streak.best,
+      waterByDate,
+      waterGoalMl: prefs.waterGoalMl,
       weightLogs,
+      bodyGoal: prefs.bodyGoal,
+      plannedWeekdays: plan ? new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => !isRestDay(d))) : null,
     }),
     bodyKg: body.kg,
     bodyKgMeasured: body.measured,

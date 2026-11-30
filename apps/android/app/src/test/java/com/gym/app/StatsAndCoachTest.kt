@@ -46,6 +46,25 @@ class StatsAndCoachTest {
         assertEquals(2, s.weight!!.logs.size)
     }
 
+    @Test fun parsesAchievementsAndBmi() {
+        val o = JSONObject(stats)
+        o.getJSONObject("weight").put("bmi", JSONObject().put("value", 25.4).put("category", "Overweight"))
+        o.put("achievements", JSONObject("""{"unlocked":1,"total":23,"points":1,"maxPoints":85,"rank":"Rookie","nextRank":{"name":"Regular","points":5},"nextUp":"ten_down",
+            "items":[{"id":"logbook","tier":"spark","icon":"log","name":"Logbook","desc":"d","value":1,"target":1,"unlocked":true},
+                     {"id":"ten_down","tier":"forge","icon":"count","name":"Ten Down","desc":"d","value":4,"target":10,"unlocked":false}]}"""))
+        val s = Parse.stats(o)
+        assertEquals(25.4, s.weight!!.bmi!!, 0.001)
+        val a = s.achievements!!
+        assertEquals("Rookie", a.rank)
+        assertEquals(5, a.nextRankPoints)
+        assertEquals("ten_down", a.nextUp)
+        assertEquals(4.0, a.items[1].value, 0.001)
+        assertNull(Parse.stats(JSONObject(stats)).achievements)
+        assertEquals(0.416f, com.gym.app.ui.screens.bmiFraction(25.4), 0.001f)
+        assertEquals(1f, com.gym.app.ui.screens.bmiFraction(55.0), 0.001f)
+        assertEquals("10,000", com.gym.app.ui.screens.fmtCount(10000.0).replace(' ', ','))
+    }
+
     @Test fun statsWithoutWeightConsent() {
         val s = Parse.stats(JSONObject(stats).put("weight", JSONObject.NULL))
         assertNull(s.weight)

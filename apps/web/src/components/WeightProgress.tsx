@@ -60,17 +60,13 @@ export function WeightProgress({ data, onChange }: { readonly data: BodySummary;
     );
   }
 
-  const first = data.logs[0] ?? null;
   const rows = weeklyRows(data.logs);
   return (
     <section className="card stack">
       <h2>Body weight <span className="tag recorded">Your entries</span></h2>
-      <div className="stat-row">
-        <div><div className="stat-num">{data.latest ? data.latest.weightKg : '—'}<small>kg</small></div><div className="small muted">Latest{data.latest ? ` · ${data.latest.date}` : ''}</div></div>
-        {data.changeKg !== null && first && <div><div className="stat-num">{signed(data.changeKg)}<small>kg</small></div><div className="small muted">Since {first.date}</div></div>}
+      {data.trendKgPerWeek !== null && <div className="stat-row">
         {data.trendKgPerWeek !== null && <div><div className="stat-num">{signed(data.trendKgPerWeek)}<small>kg/wk</small></div><div className="small muted">Recent trend</div></div>}
-        {data.bmi && <div><div className="stat-num">{data.bmi.value}</div><div className="small muted">BMI · {data.bmi.category}</div></div>}
-      </div>
+      </div>}
       <form className="row" onSubmit={submit}>
         <input className="input" style={{ maxWidth: 140 }} type="number" step="0.1" min={25} max={350} placeholder="kg" value={kg} onChange={(e) => setKg(e.target.value)} aria-label="Today's weight in kg" />
         <button className="btn primary" disabled={busy}>Log today's weight</button>
@@ -84,7 +80,7 @@ export function WeightProgress({ data, onChange }: { readonly data: BodySummary;
           <tbody>{rows.map((r) => <tr key={r.weekOf}><td>{r.weekOf}</td><td>{r.avgKg} kg</td><td>{r.deltaKg === null ? '—' : `${signed(r.deltaKg)} kg`}</td><td>{r.entries}</td></tr>)}</tbody>
         </table>
       )}
-      <p className="small muted">{data.bmi ? `${data.note} ` : ''}{data.careNote}</p>
+      <p className="small muted">{data.careNote}</p>
     </section>
   );
 }

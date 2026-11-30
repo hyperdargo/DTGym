@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Markdown } from '@gym/ui-core';
-import { api, type BodySummary, type StatsOverview } from '../api';
+import { api, type StatsOverview } from '../api';
 import { KpiRow, MuscleCard, RANGES, RecordsCard, StreakCard, WeeklyCard, WeightCard } from '../components/StatsDashboard';
 import { CoachLink } from '../components/CoachLink';
 import { useAsync } from '../components/useAsync';
-import { WeightProgress } from '../components/WeightProgress';
+import { AchievementsCard } from '../components/Achievements';
+import { Link } from 'react-router-dom';
 
 interface Report {
   recorded: { sessions: number; plannedSessions: number; consistencyPct: number | null; totalSets: number; totalVolumeKg: number; volumeByMuscle: Record<string, number>; bestSets: { exercise: string; weightKg: number; reps: number }[] };
@@ -17,9 +18,6 @@ export function ProgressPage() {
   const stats = useAsync(() => api.get<StatsOverview>(`/api/stats?weeks=${weeks}`), [weeks]);
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const r = useAsync(() => api.get<Report>(`/api/coach/progress?period=${period}&ai=1`), [period]);
-  const body = useAsync(() => api.get<BodySummary>('/api/body').catch(() => null));
-  const [bodyNow, setBodyNow] = useState<BodySummary | null>(null);
-  const bodyData = bodyNow ?? body.data;
   const max = Math.max(1, ...Object.values(r.data?.recorded.volumeByMuscle ?? {}));
 
   return (
@@ -43,6 +41,8 @@ export function ProgressPage() {
             <MuscleCard s={stats.data} />
             <RecordsCard s={stats.data} />
           </div>
+          {stats.data.achievements && <AchievementsCard a={stats.data.achievements} />}
+          {!stats.data.weight && <p className="small muted">Weight and BMI live on the <Link to="/weight">Weight</Link> page.</p>}
         </div>
       )}
       <div className="row section-head" style={{ justifyContent: 'space-between' }}>
@@ -79,7 +79,6 @@ export function ProgressPage() {
             {r.data.ai ? <Markdown text={r.data.ai.text} /> : <p className="muted small">AI summary unavailable — share workout data with the coach in Profile to enable it.</p>}
             <CoachLink question={`What should my next goals be based on this ${period}?`} label="Set next goals" />
           </section>
-          {bodyData && <WeightProgress data={bodyData} onChange={(b) => { setBodyNow(b); void stats.reload(); }} />}
         </div>
       )}
     </>

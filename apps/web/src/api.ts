@@ -39,9 +39,16 @@ export interface StatsOverview {
   days: { date: string; sets: number; minutes: number; active: boolean; restDay: boolean }[];
   muscles: { group: string; sets: number; volumeKg: number }[];
   records: { exerciseId: string; name: string; muscleGroup: string; best: { weightKg: number; reps: number; e1rmKg: number; date: string }; changePct: number | null; sessions: number; trend: { date: string; e1rmKg: number }[] }[];
-  weight: { logs: { date: string; weightKg: number }[]; startKg: number | null; latestKg: number | null; changeKg: number | null; rangeChangeKg: number | null; minKg: number | null; maxKg: number | null } | null;
+  weight: { logs: { date: string; weightKg: number }[]; startKg: number | null; latestKg: number | null; changeKg: number | null; rangeChangeKg: number | null; minKg: number | null; maxKg: number | null; heightCm?: number | null; bmi?: { value: number; category: string } | null; recent?: { date: string; weightKg: number }[] } | null;
+  achievements?: Achievements;
   bodyKg: number;
   bodyKgMeasured: boolean;
+}
+export type AchievementTier = 'spark' | 'forge' | 'steel' | 'titan';
+export interface Achievements {
+  unlocked: number; total: number; points: number; maxPoints: number; rank: string;
+  nextRank: { name: string; points: number } | null; nextUp: string | null;
+  items: { id: string; tier: AchievementTier; icon: string; name: string; desc: string; value: number; target: number; unlocked: boolean }[];
 }
 export interface WeekViewDay { dayOfWeek: number; dayName: string; isToday: boolean; title: string | null; focus: string | null; exercises: { exerciseId: string; name: string; sets: number; reps: number; targetWeightKg: number | null }[] }
 export interface WeekView { planId: string | null; planName: string | null; selfMade: boolean; days: WeekViewDay[] }

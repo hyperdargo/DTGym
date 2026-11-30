@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 // The charts half of the Progress page: headline numbers with their change and a weekly sparkline,
 // the streak and a day-by-day activity grid, weekly totals, weight over time, muscle split and
 // personal records. All from GET /api/stats, scoped by one range control at the top.
@@ -116,7 +117,9 @@ export function WeightCard({ s }: { readonly s: StatsOverview }) {
         {w.rangeChangeKg !== null && <div><div className="stat-num">{signed(w.rangeChangeKg)}<small>kg</small></div><div className="stat-label">In this range</div></div>}
         {w.changeKg !== null && <div><div className="stat-num">{signed(w.changeKg)}<small>kg</small></div><div className="stat-label">Since you started</div></div>}
         {w.minKg !== null && w.maxKg !== null && <div><div className="stat-num">{w.minKg}–{w.maxKg}</div><div className="stat-label">Low – high</div></div>}
+        {w.bmi && <div><div className="stat-num">{w.bmi.value}</div><div className="stat-label">BMI · {w.bmi.category}</div></div>}
       </div>
+      <Link className="link" to="/weight">{w.bmi ? 'Log weight and see BMI →' : 'Add your height for BMI →'}</Link>
       <LineChart points={w.logs.map((l) => ({ date: l.date, value: l.weightKg }))} unit="kg" title="Body weight" />
       {w.logs.length > 0 && <TableView head={['Date', 'Weight']} rows={[...w.logs].reverse().map((l) => [shortDate(l.date), `${l.weightKg} kg`])} />}
     </section>

@@ -23,8 +23,8 @@ android {
         applicationId = "com.gym.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.4.3"
+        versionCode = 12
+        versionName = "1.4.4"
         // Only the backend URL. No AI provider URL, key or server credential is ever compiled in.
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }

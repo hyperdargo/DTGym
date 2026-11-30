@@ -134,6 +134,7 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
     // ---- Body weight -------------------------------------------------------------------------
     suspend fun body(): BodySummary = Parse.body(get("/api/body") as JSONObject)
     suspend fun setBodyTracking(on: Boolean): BodySummary = Parse.body(call(request("/api/body/consent").put(JSONObject().put("on", on).toString().toRequestBody(jsonType))) as JSONObject)
+    suspend fun setHeight(cm: Double): BodySummary = Parse.body(patch("/api/body/profile", JSONObject().put("heightCm", cm)) as JSONObject)
     suspend fun logDailyWeight(kg: Double): BodySummary = Parse.body(post("/api/body", JSONObject().put("weightKg", kg).put("tune", false)) as JSONObject)
 
     // ---- Coach history -----------------------------------------------------------------------

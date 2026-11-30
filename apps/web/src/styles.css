@@ -404,3 +404,62 @@ label.check { display: flex; align-items: center; gap: 8px; }
 .done-card { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); margin-bottom: 14px; }
 .done-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .done-list li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* ---- Weight page + BMI ---- */
+.weight-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+.weight-grid { align-items: start; }
+.bmi-head { display: flex; align-items: center; gap: 16px; }
+.bmi-head .stat-num { font-size: 52px; }
+.bmi-cat { font-weight: 600; font-size: 18px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.bmi-scale { position: relative; display: flex; height: 26px; border-radius: 99px; overflow: visible; gap: 2px; }
+.bmi-band { display: grid; place-items: center; height: 100%; min-width: 0; }
+.bmi-band small { font-size: 11px; font-weight: 500; color: var(--text); opacity: .75; white-space: nowrap; overflow: hidden; }
+.bmi-band:first-child { border-radius: 99px 0 0 99px; }
+.bmi-band:last-of-type { border-radius: 0 99px 99px 0; }
+.bmi-band.under { background: color-mix(in srgb, #5f86a8 35%, var(--surface-2)); }
+.bmi-band.healthy { background: color-mix(in srgb, var(--ok) 38%, var(--surface-2)); }
+.bmi-band.over { background: color-mix(in srgb, var(--warn) 35%, var(--surface-2)); }
+.bmi-band.obese { background: color-mix(in srgb, var(--danger) 35%, var(--surface-2)); }
+.bmi-marker { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 4px; background: var(--text); box-shadow: 0 0 0 2px var(--surface); transition: left .5s var(--ease); }
+.bmi-ticks { position: relative; height: 16px; }
+.bmi-ticks span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.history { list-style: none; margin: 0; padding: 0; }
+.history li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.history li:last-child { border-bottom: 0; }
+.history-val { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ---- Achievements ---- */
+.achievements { margin-top: 16px; }
+.rank-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; }
+.rank-name { font-family: var(--display); font-size: clamp(40px, 8vw, 64px); line-height: .95; }
+.rank-meta { text-align: right; }
+.rank-bar { display: grid; gap: 8px; }
+.tier-group { display: grid; gap: 8px; margin-top: 8px; }
+.tier-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 500; margin: 0; }
+.tier-meta { color: var(--muted); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* Signature: tiers shown as plates loaded on a bar, one to four */
+.tier-plates { display: inline-flex; align-items: center; gap: 2px; height: 16px; }
+.tier-plates i { width: 4px; height: 16px; border-radius: 2px; background: var(--surface-2); }
+.tier-plates i:nth-child(2) { height: 14px; } .tier-plates i:nth-child(3) { height: 12px; } .tier-plates i:nth-child(4) { height: 10px; }
+.tier-plates i.on { background: var(--text); }
+.badge-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.badge-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.badge-icon { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.badge-item.won .badge-icon { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); color: var(--accent); }
+.badge-body { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.badge-name { font-weight: 500; font-size: 14px; display: flex; gap: 4px; align-items: center; }
+.badge-check { display: inline-grid; color: var(--ok); }
+.badge-check svg { width: 14px; height: 14px; }
+.badge-desc { font-size: 13px; color: var(--muted); }
+.badge-progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; margin-top: 4px; }
+.badge-progress .meter-fill { background: var(--muted); }
+.next-up .badge-progress .meter-fill { background: var(--accent); }
+.badge-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .weight-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .weight-tiles .kpi { padding: 10px; }
+  .weight-tiles .stat-num { font-size: 24px; }
+  .rank-meta { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .bmi-marker { transition: none; } }

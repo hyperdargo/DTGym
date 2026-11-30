@@ -204,8 +204,10 @@ object Parse {
                 WeightStat(
                     x.optJSONArray("logs")?.mapObjects { WeightLog(it.getString("date"), it.getDouble("weightKg")) }.orEmpty(),
                     optDouble(x, "latestKg"), optDouble(x, "changeKg"), optDouble(x, "rangeChangeKg"), optDouble(x, "minKg"), optDouble(x, "maxKg"),
+                    bmi = x.optJSONObject("bmi")?.let { optDouble(it, "value") },
                 )
             },
+            achievements = o.optJSONObject("achievements")?.let { achievements(it) },
         )
     }
 
@@ -269,8 +271,22 @@ object Parse {
             trendKgPerWeek = optDouble(o, "trendKgPerWeek"),
             bmi = o.optJSONObject("bmi")?.let { "${it.optDouble("value")} · ${it.optString("category")}" },
             careNote = o.optString("careNote"),
+            bmiValue = o.optJSONObject("bmi")?.let { optDouble(it, "value") },
+            bmiCategory = o.optJSONObject("bmi")?.optString("category"),
+            heightCm = optDouble(o, "heightCm"),
+            bmiNote = o.optString("note"),
         )
     }
+
+    fun achievements(a: JSONObject) = AchievementsInfo(
+        unlocked = a.optInt("unlocked"), total = a.optInt("total"), points = a.optInt("points"), maxPoints = a.optInt("maxPoints"),
+        rank = a.optString("rank"),
+        nextRankName = a.optJSONObject("nextRank")?.optString("name"), nextRankPoints = a.optJSONObject("nextRank")?.optInt("points"),
+        nextUp = a.optString("nextUp").takeIf { it.isNotBlank() && it != "null" },
+        items = a.optJSONArray("items")?.mapObjects {
+            Badge(it.getString("id"), it.optString("tier"), it.optString("icon"), it.optString("name"), it.optString("desc"), it.optDouble("value", 0.0), it.optDouble("target", 1.0), it.optBoolean("unlocked"))
+        }.orEmpty(),
+    )
 }
 
 // ---- Training models ------------------------------------------------------------------------
@@ -303,7 +319,10 @@ data class WorkoutSummary(val totalSets: Int, val volumeKg: Double, val minutes:
 data class WeekProgress(val sessions: Int, val planned: Int, val sets: Int, val volumeKg: Double)
 
 data class WeightLog(val date: String, val weightKg: Double)
-data class BodySummary(val consent: Boolean, val logs: List<WeightLog>, val changeKg: Double?, val trendKgPerWeek: Double?, val bmi: String?, val careNote: String)
+data class BodySummary(
+    val consent: Boolean, val logs: List<WeightLog>, val changeKg: Double?, val trendKgPerWeek: Double?, val bmi: String?, val careNote: String,
+    val bmiValue: Double? = null, val bmiCategory: String? = null, val heightCm: Double? = null, val bmiNote: String = "",
+)
 
 data class ChatHistoryMessage(val fromMember: Boolean, val text: String, val dayOverride: DayOverrideOffer?, val weeklyPlan: WeeklyPlanOffer?, val logWorkout: LogWorkoutOffer? = null)
 
@@ -319,10 +338,18 @@ data class RecordStat(
     val weightKg: Double, val reps: Int, val e1rmKg: Double, val date: String,
     val changePct: Double?, val trend: List<Double>,
 )
-data class WeightStat(val logs: List<WeightLog>, val latestKg: Double?, val changeKg: Double?, val rangeChangeKg: Double?, val minKg: Double?, val maxKg: Double?)
+data class WeightStat(val logs: List<WeightLog>, val latestKg: Double?, val changeKg: Double?, val rangeChangeKg: Double?, val minKg: Double?, val maxKg: Double?, val bmi: Double? = null)
+
+/** One DTGym badge; value is capped at target by the server. */
+data class Badge(val id: String, val tier: String, val icon: String, val name: String, val desc: String, val value: Double, val target: Double, val unlocked: Boolean)
+data class AchievementsInfo(
+    val unlocked: Int, val total: Int, val points: Int, val maxPoints: Int, val rank: String,
+    val nextRankName: String?, val nextRankPoints: Int?, val nextUp: String?, val items: List<Badge>,
+)
 data class StatsOverview(
     val weeks: Int, val streak: Int, val bestStreak: Int, val activeDays: Int,
     val totals: StatTotals, val previous: StatTotals,
     val weekly: List<WeekStat>, val days: List<DayStat>, val muscles: List<MuscleStat>,
     val records: List<RecordStat>, val weight: WeightStat?,
+    val achievements: AchievementsInfo? = null,
 )
