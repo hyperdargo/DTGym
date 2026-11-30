@@ -15,7 +15,7 @@ class GymApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         session = SessionStore(this)
-        api = ApiClient(BuildConfig.API_BASE_URL, session)
+        api = ApiClient(BuildConfig.API_BASE_URL, session, java.io.File(filesDir, "offline"))
         // keep the local water-reminder alarm booked (it survives app updates this way)
         WaterReminder.schedule(this)
         com.gym.app.wellness.BodyCheckInReminder.schedule(this)

@@ -15,7 +15,11 @@ function squatArms(load: SquatLoad, hip: Vec, torso: number): { hands: Vec; elbo
     const bar = along(along(S, torso - 90, 14), torso + 180, 10);
     return { hands: along(along(S, torso - 90, 4), torso + 180, 6), elbows: 'down', gear: plate(bar, 26) };
   }
-  if (load === 'front') return { hands: along(S, torso + 90, 14), elbows: 'front', gear: plate(along(S, torso + 90, 18), 32) };
+  if (load === 'front') {
+    // Front rack: hands at the collarbones, upper arms level and pointing forward, bar on the front delts.
+    const hands = along(along(S, torso, 8), torso + 90, 10);
+    return { hands, elbows: 'front', gear: plate(along(along(S, torso, -4), torso + 90, 22), 24) };
+  }
   if (load === 'goblet') {
     const h = along(along(S, torso + 180, 26), torso + 90, 24);
     return { hands: h, elbows: 'down', gear: dumbbell(add(h, [0, -4]), 90) };

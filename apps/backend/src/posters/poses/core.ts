@@ -41,8 +41,10 @@ export function cableCrunch(): Scene {
 
 /** Front view, sitting leaned back: hands carry the weight from one hip to the other. */
 export function russianTwist(): Scene {
-  const pose = (side: 1 | -1): FrontPose => ({ view: 'front', hip: [0, 30], torso: side * 10, torsoScale: 0.82, hands: [[side * 58 - 12, 70], [side * 58 + 12, 70]], feet: [[-26, 62], [26, 62]], knees: 'out', elbows: 'down' });
-  return scene(frame(pose(-1), MAT), frame(pose(1), MAT), { arrow: [[-58, 52], [58, 52]], arrowBend: 0.3 });
+  // A short mat keeps the seated figure large; a bigger lean and hands well to the side show the turn.
+  const shortMat = [mat(-110, 110)];
+  const pose = (side: 1 | -1): FrontPose => ({ view: 'front', hip: [0, 30], torso: side * 18, torsoScale: 0.82, hands: [[side * 66 - 12, 66], [side * 66 + 12, 66]], feet: [[-26, 62], [26, 62]], knees: 'out', elbows: 'down' });
+  return scene(frame(pose(-1), shortMat), frame(pose(1), shortMat), { arrow: [[-66, 46], [66, 46]], arrowBend: 0.3 });
 }
 
 export function abWheel(): Scene {

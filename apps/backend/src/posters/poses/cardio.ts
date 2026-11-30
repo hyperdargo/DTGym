@@ -2,7 +2,7 @@
 import { add, type Vec } from '../geometry.js';
 import type { FrontPose, SidePose } from '../figure.js';
 import { ball, bike, box, dumbbell, kettlebell, plate, rope, rower, sled, stairs, treadmill } from '../equipment.js';
-import { capsule, circle, rect } from '../shapes.js';
+import { capsule, circle, poly, rect } from '../shapes.js';
 import type { Scene } from '../scene.js';
 import { along, FEET, frame, scene, shoulderOf, stand, STAND_HIP, straightBody } from './kit.js';
 
@@ -60,13 +60,13 @@ export function stairClimber(): Scene {
 }
 
 export function jumpRope(): Scene {
-  const hands: readonly [Vec, Vec] = [[34, 150], [34, 150]];
-  const ground: SidePose = { hip: STAND_HIP, torso: 4, hands: hands[0], feet: [10, 10], elbows: 'back', footAngle: -10 };
+  const hand: Vec = [34, 150];
+  const ground: SidePose = { hip: STAND_HIP, torso: 4, hands: hand, feet: [10, 10], elbows: 'back', footAngle: -10 };
   const air: SidePose = { ...ground, hip: add(STAND_HIP, [0, 20]), feet: [10, 30], footAngle: -30 };
-  const overhead = [capsule([34, 150], [34, 150], 0, 0, 'cable')];
-  const ropeOver = rope([34, 150], 34, 0);
-  void overhead;
-  return scene(frame(ground, [], [ropeOver]), frame(air, [], [capsule([-40, 4], [80, 4], 1.5, 1.5, 'cable')]), { arrow: [[70, 30], [70, 60]] });
+  // The rope loop seen from the side: over the head while standing, then passing under the feet in the air.
+  const overhead = poly([hand, [-22, 176], [-40, 252], [-6, 304], [40, 278], [52, 206], hand], 'cable', false, true);
+  const under = poly([hand, [54, 96], [44, 14], [8, 4], [-30, 16], [-40, 84], [-14, 140], hand], 'cable', false, true);
+  return scene(frame(ground, [], [overhead]), frame(air, [], [under]), { arrow: [[78, 40], [78, 70]] });
 }
 
 export function burpee(): Scene {

@@ -16,7 +16,7 @@ export type PosterMuscle = (typeof POSTER_MUSCLES)[number];
 export const MUSCLE_LABELS: Readonly<Record<PosterMuscle, string>> = {
   'upper-chest': 'Upper chest', 'mid-chest': 'Middle chest', 'lower-chest': 'Lower chest', 'front-delts': 'Front shoulders',
   'side-delts': 'Side shoulders', 'rear-delts': 'Rear shoulders', lats: 'Lats', 'upper-back': 'Upper back', 'lower-back': 'Lower back',
-  traps: 'Traps', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms & grip', quads: 'Quads', hamstrings: 'Hamstrings',
+  traps: 'Traps', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms and grip', quads: 'Quads', hamstrings: 'Hamstrings',
   glutes: 'Glutes', calves: 'Calves', abs: 'Abs', obliques: 'Obliques', adductors: 'Inner thighs', cardio: 'Heart & lungs',
 };
 

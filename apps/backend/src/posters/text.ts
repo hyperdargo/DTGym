@@ -4,6 +4,15 @@
 /** Average glyph width as a fraction of the font size. */
 export const WIDTH_FACTOR = { body: 0.53, bold: 0.57, display: 0.6 } as const;
 
+/**
+ * Text drawn on the poster. Android's SVG renderer drops XML entities (&amp;, &apos; ...), so drawn text
+ * avoids needing any: quotes are legal as-is in text content, and the three reserved characters get
+ * plain lookalikes. Web and Android then show exactly the same words.
+ */
+export function posterText(s: string): string {
+  return s.replace(/\s*&\s*/g, ' and ').replace(/</g, '‹').replace(/>/g, '›');
+}
+
 export function escapeXml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 }
@@ -52,5 +61,5 @@ export function textLine(x: number, y: number, s: string, o: TextOpts): string {
   if (o.weight) attrs.push(`font-weight="${o.weight}"`);
   if (o.anchor && o.anchor !== 'start') attrs.push(`text-anchor="${o.anchor}"`);
   if (o.spacing) attrs.push(`letter-spacing="${o.spacing}"`);
-  return `<text ${attrs.join(' ')}>${escapeXml(s)}</text>`;
+  return `<text ${attrs.join(' ')}>${posterText(s)}</text>`;
 }

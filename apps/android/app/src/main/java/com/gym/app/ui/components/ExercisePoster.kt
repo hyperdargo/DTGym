@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -107,7 +108,7 @@ private suspend fun loadPoster(api: ApiClient, cache: PosterCache, id: String, s
 @Composable
 fun ExercisePoster(api: ApiClient, exerciseId: String) {
     val context = LocalContext.current
-    val cache = remember { PosterCache(File(context.filesDir, "posters")) }
+    val cache = remember { PosterCache(File(context.filesDir, "offline/posters")) }
     val state by produceState<PosterState>(PosterState.Loading, exerciseId) {
         loadPoster(api, cache, exerciseId) { value = it }
     }
@@ -140,9 +141,12 @@ private fun PosterViewer(bitmap: Bitmap, alt: String, onClose: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0C))) {
+        Column(Modifier.fillMaxSize().background(Color(0xFF0B0B0C))) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onClose) { Text("Close", color = Color.White) }
+            }
             Box(
-                Modifier.fillMaxSize()
+                Modifier.fillMaxWidth().weight(1f).clipToBounds()
                     .pointerInput(Unit) {
                         detectTransformGestures { _, pan, zoom, _ ->
                             scale = (scale * zoom).coerceIn(1f, 5f)
@@ -160,9 +164,6 @@ private fun PosterViewer(bitmap: Bitmap, alt: String, onClose: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
                     )
                 }
-            }
-            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp).background(Color(0xE6000000), RoundedCornerShape(20.dp))) {
-                Text("Close", color = Color.White)
             }
         }
     }

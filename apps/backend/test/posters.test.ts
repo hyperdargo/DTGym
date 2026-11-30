@@ -20,6 +20,8 @@ describe('poster catalogue', () => {
     expect(p.svg).toContain('role="img"');
     expect(p.svg).not.toMatch(/NaN|undefined|Infinity/);
     expect(p.svg).not.toMatch(/<script|on[a-z]+=/i);
+    // Android's SVG renderer drops entities, so drawn text must not need any.
+    expect(p.svg.replace(/<title>[^<]*<\/title>|aria-label="[^"]*"/g, '')).not.toMatch(/&[a-z#0-9]+;/i);
     expect(p.content.steps.length).toBeGreaterThanOrEqual(2);
     expect(p.content.mistakes.length).toBeGreaterThanOrEqual(2);
     expect(p.content.mistakes.length).toBeLessThanOrEqual(3);
@@ -41,7 +43,8 @@ describe('poster catalogue', () => {
     const e = asExercise(EXERCISE_LIBRARY.find((x) => x.name === 'Plank')!);
     const p = buildPoster(e, { title: 'Front <Plank>', steps: ['Hold it & breathe.'], safety: '  ' });
     expect(p.content.title).toBe('Front <Plank>');
-    expect(p.svg).toContain('Hold it &amp; breathe.');
+    expect(p.svg).toContain('Hold it and breathe.');
+    expect(p.svg).toContain('‹PLANK›'.toUpperCase());
     expect(p.svg).not.toContain('<Plank>');
     expect(p.content.safety).toBe(POSTER_SPECS.Plank!.safety);
   });
