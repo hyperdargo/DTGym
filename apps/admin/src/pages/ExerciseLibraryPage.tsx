@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import type { Exercise } from '../types';
 import { useAsync } from '../useAsync';
+import { PosterEditor } from './PosterEditor';
 
 export function ExerciseLibraryPage() {
   const list = useAsync(() => api.get<Exercise[]>('/api/exercises'));
   const [form, setForm] = useState({ name: '', muscleGroup: 'chest', equipment: 'barbell', instructions: '' });
   const [error, setError] = useState<string | null>(null);
+  const [poster, setPoster] = useState<Exercise | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
@@ -28,8 +30,9 @@ export function ExerciseLibraryPage() {
         <button className="btn primary">Add exercise</button>
         {error && <span className="error small">{error}</span>}
       </form>
-      <div className="card"><table><thead><tr><th>Name</th><th>Muscle</th><th>Equipment</th><th>Demo video</th></tr></thead>
-        <tbody>{(list.data ?? []).map((e) => <tr key={e.id}><td>{e.name}{e.gymId === null && <span className="tag" style={{ marginLeft: 6 }}>global</span>}</td><td>{e.muscleGroup}</td><td>{e.equipment}</td><td>{e.defaultVideoId ? 'set' : '—'}</td></tr>)}</tbody></table></div>
+      {poster && <div style={{ marginBottom: 16 }}><PosterEditor key={poster.id} exerciseId={poster.id} name={poster.name} onClose={() => setPoster(null)} /></div>}
+      <div className="card"><table><thead><tr><th>Name</th><th>Muscle</th><th>Equipment</th><th>Demo video</th><th>Poster</th></tr></thead>
+        <tbody>{(list.data ?? []).map((e) => <tr key={e.id}><td>{e.name}{e.gymId === null && <span className="tag" style={{ marginLeft: 6 }}>global</span>}</td><td>{e.muscleGroup}</td><td>{e.equipment}</td><td>{e.defaultVideoId ? 'set' : '—'}</td><td><button type="button" className="btn ghost" onClick={() => setPoster(e)}>Edit poster</button></td></tr>)}</tbody></table></div>
     </>
   );
 }

@@ -20,7 +20,10 @@ class ApiException(val status: Int, message: String) : IOException(message)
  * Talks only to this gym's backend. All AI and YouTube Data API calls happen server-side, so this
  * client has no provider URL, model name or API key.
  */
-class ApiClient(private val baseUrl: String, private val session: SessionStore) {
+class ApiClient(private val baseUrl: String, private val session: SessionStore, private val cacheDir: java.io.File? = null) {
+    /** Last exercise list, so the library and posters open in a gym with no signal. */
+    private val exerciseCache = OfflineCache(cacheDir?.let { java.io.File(it, "exercises.json") })
+
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
@@ -29,7 +32,11 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
 
     val signedIn: Boolean get() = session.token != null
 
-    fun signOut() = session.clear()
+    /** Also forgets saved offline copies: the next account may belong to another gym. */
+    fun signOut() {
+        session.clear()
+        runCatching { cacheDir?.deleteRecursively() }
+    }
 
     fun absolute(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + path
 
@@ -82,7 +89,19 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
 
     suspend fun today(): TodayWorkout = Parse.today(get("/api/workouts/today") as JSONObject)
 
-    suspend fun exercises(): List<Exercise> = (get("/api/exercises") as JSONArray).mapObjects(Parse::exercise)
+    suspend fun exercises(): List<Exercise> =
+        exerciseCache.fetch({ (get("/api/exercises") as JSONArray).toString() }) { JSONArray(it).mapObjects(Parse::exercise) }
+
+    /** Raw poster JSON (kept as JSON so it can be cached for offline use). */
+    suspend fun posterJson(id: String): JSONObject = get("/api/exercises/$id/poster") as JSONObject
+
+    /** Bytes of a file served by this gym's backend, sent with the session token (e.g. an uploaded poster). */
+    suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
+        http.newCall(request(path).get().build()).execute().use { res ->
+            if (!res.isSuccessful) throw ApiException(res.code, "Request failed (${res.code})")
+            res.body?.bytes() ?: ByteArray(0)
+        }
+    }
 
     /** The endpoint returns { exercise, defaultVideoId, videos: [...] }. */
     suspend fun exerciseVideos(id: String): List<Video> = Parse.exerciseVideos(get("/api/exercises/$id/videos") as JSONObject)

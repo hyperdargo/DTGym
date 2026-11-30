@@ -401,3 +401,16 @@ model PartVideo {
 
   @@index([part])
 }
+
+model PosterOverride {
+  id         String   @id
+  gymId      String
+  exerciseId String
+  content    Json
+  imageKey   String?
+  imageMime  String?
+  updatedBy  String
+  updatedAt  DateTime
+
+  @@index([gymId])
+}

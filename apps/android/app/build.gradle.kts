@@ -23,8 +23,8 @@ android {
         applicationId = "com.gym.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.4.5"
+        versionCode = 14
+        versionName = "1.4.6"
         // Only the backend URL. No AI provider URL, key or server credential is ever compiled in.
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.compose.tooling.preview)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.androidsvg)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }

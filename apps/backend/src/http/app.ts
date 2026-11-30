@@ -12,6 +12,7 @@ import { registerCoachRoutes } from './coach-routes.js';
 import { registerCoreRoutes } from './core-routes.js';
 import { registerMediaRoutes } from './media-routes.js';
 import { registerMusicRoutes } from './music-routes.js';
+import { registerPosterRoutes } from './poster-routes.js';
 import { registerWellnessRoutes } from './wellness-routes.js';
 
 export async function buildApp(ctx: AppContext, options: { logger?: boolean } = {}): Promise<FastifyInstance> {
@@ -44,6 +45,7 @@ export async function buildApp(ctx: AppContext, options: { logger?: boolean } = 
   registerAdminAiRoutes(app, ctx);
   registerMediaRoutes(app, ctx);
   registerMusicRoutes(app, ctx);
+  registerPosterRoutes(app, ctx);
   registerWellnessRoutes(app, ctx);
   return app;
 }

@@ -175,6 +175,9 @@ private fun EmbedView(url: String, modifier: Modifier) {
         modifier = modifier,
         factory = { ctx ->
             WebView(ctx).apply {
+                // AndroidView defaults to WRAP_CONTENT, which makes WebView size the page to its content:
+                // YouTube's 100%-height player then collapses to 0 px (sound and controls, no picture).
+                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(android.graphics.Color.BLACK)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true

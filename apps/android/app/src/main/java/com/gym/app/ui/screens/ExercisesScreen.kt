@@ -33,6 +33,7 @@ import com.gym.app.data.ApiClient
 import com.gym.app.data.Calories
 import com.gym.app.data.Exercise
 import com.gym.app.data.LoggedSet
+import com.gym.app.ui.components.ExercisePoster
 import com.gym.app.ui.components.Boxes
 import com.gym.app.ui.components.GOALS
 import com.gym.app.ui.components.GROUP_ORDER
@@ -118,8 +119,10 @@ fun ExerciseDetailScreen(api: ApiClient, id: String) {
                 }
             }
             if (e.ratings.isNotEmpty()) Section("Good for") { GoalBoxes(e.ratings) }
-            Section("How to do it") { Text(e.instructions) }
+            if (e.instructions.isNotBlank()) Section("Quick cues") { Text(e.instructions) }
         }
+        // Outside the exercise loader: the poster comes from the phone's cache when there is no signal.
+        Section("How to do it") { ExercisePoster(api, id) }
         LoadView(videos.state) { list ->
             val playable = list.filter { it.status == "available" || it.status == "unknown" }
             if (playable.isEmpty()) Text("No demo video is available for this exercise right now.")
