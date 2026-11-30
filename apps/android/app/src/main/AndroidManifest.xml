@@ -34,6 +34,14 @@
                 <action android:name="com.gym.app.WATER_REMINDER" />
             </intent-filter>
         </receiver>
+        <!-- Shares a saved exercise poster image with other apps (read-only, one file at a time). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.posters"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/poster_paths" />
+        </provider>
         <receiver android:name=".wellness.BodyCheckInReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

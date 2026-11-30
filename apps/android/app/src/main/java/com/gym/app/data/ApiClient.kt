@@ -85,6 +85,17 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
     suspend fun exercises(): List<Exercise> = (get("/api/exercises") as JSONArray).mapObjects(Parse::exercise)
 
     /** The endpoint returns { exercise, defaultVideoId, videos: [...] }. */
+    /** Raw poster JSON (kept as JSON so it can be cached for offline use). */
+    suspend fun posterJson(id: String): JSONObject = get("/api/exercises/$id/poster") as JSONObject
+
+    /** Bytes of a file served by this gym's backend, sent with the session token (e.g. an uploaded poster). */
+    suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
+        http.newCall(request(path).get().build()).execute().use { res ->
+            if (!res.isSuccessful) throw ApiException(res.code, "Request failed (${res.code})")
+            res.body?.bytes() ?: ByteArray(0)
+        }
+    }
+
     suspend fun exerciseVideos(id: String): List<Video> = Parse.exerciseVideos(get("/api/exercises/$id/videos") as JSONObject)
 
     // ---- Training ----------------------------------------------------------------------------

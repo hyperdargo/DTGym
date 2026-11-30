@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.compose.tooling.preview)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.androidsvg)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }
