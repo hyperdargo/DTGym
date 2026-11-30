@@ -1,0 +1,5 @@
+# Link-preview crawlers may read the landing page and its image.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /downloads/

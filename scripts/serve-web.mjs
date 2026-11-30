@@ -20,6 +20,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
   '.apk': 'application/vnd.android.package-archive',
+  '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
 };
 
 function proxy(req, res) {
@@ -92,11 +93,15 @@ createServer((req, res) => {
     return;
   }
   const isAsset = file.includes(`${sep}assets${sep}`);
+  let size = null;
+  try { size = statSync(file).size; } catch { size = null; }
   res.writeHead(200, {
     'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
     'cache-control': isAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
+    ...(size !== null ? { 'content-length': size } : {}),
   });
+  if (req.method === 'HEAD') { res.end(); return; }
   createReadStream(file).on('error', () => res.end()).pipe(res);
 }).listen(port, host, () => process.stdout.write(`web on http://${host}:${port} -> ${api.href}\n`));
