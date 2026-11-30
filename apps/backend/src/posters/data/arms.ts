@@ -1,0 +1,138 @@
+// Biceps and triceps posters. Original DTGym coaching text.
+import * as A from '../poses/arms.js';
+import * as P from '../poses/push.js';
+import type { PosterSpec } from '../types.js';
+
+const CURL_BREATH = 'Breathe out as you curl up, breathe in as you lower.';
+const PRESS_BREATH = 'Breathe out as you straighten the arms, breathe in as you bend them.';
+
+export const ARMS: Readonly<Record<string, PosterSpec>> = {
+  'Biceps Curl': {
+    scene: A.curl('dumbbell'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Arms long', 'Curl up'],
+    setup: ['Stand tall with a dumbbell in each hand, palms forward.', 'Elbows close to your sides.'],
+    steps: ['Curl the dumbbells up toward your shoulders.', 'Keep the elbows still at your sides.', 'Squeeze at the top, then lower slowly to straight arms.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Swinging the body to lift.', 'Elbows drifting forward.', 'Dropping the weight on the way down.'],
+    safety: 'Choose a weight you can lower in two to three seconds without leaning back.',
+  },
+  'Hammer Curl': {
+    scene: A.curl('hammer'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Arms long', 'Curl up'],
+    setup: ['Stand tall, dumbbells at your sides with palms facing in.', 'Elbows tucked in.'],
+    steps: ['Curl the dumbbells up keeping the thumbs on top.', 'Stop when the forearms are vertical.', 'Lower slowly to straight arms.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Rotating the wrists.', 'Swinging the shoulders.', 'Half reps.'],
+    safety: 'Keep the wrists straight and in line with the forearms.',
+  },
+  'Barbell Curl': {
+    scene: A.curl('barbell'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Bar at thighs', 'Curl up'],
+    setup: ['Hold the bar shoulder-width, palms up.', 'Stand tall, elbows by your sides.'],
+    steps: ['Curl the bar up in an arc toward your shoulders.', 'Keep the upper arms still.', 'Lower slowly to full extension.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Leaning back to finish the rep.', 'Elbows moving forward.', 'Bouncing at the bottom.'],
+    safety: 'If your wrists feel strained, switch to an EZ-bar or dumbbells.',
+  },
+  'Preacher Curl': {
+    scene: A.preacherCurl(), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Arms extended', 'Curl up'],
+    setup: ['Set the seat so your armpits sit at the top of the pad.', 'Rest the backs of the upper arms flat on the pad.'],
+    steps: ['Curl the weight up until the forearms are near vertical.', 'Squeeze the biceps.', 'Lower slowly until the arms are almost straight.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Lifting the elbows off the pad.', 'Dropping fast into the bottom.', 'Locking the elbows hard at the bottom.'],
+    safety: 'The bottom stretch is where the elbow is loaded most, so lower slowly and never bounce out of it.',
+  },
+  'Incline Dumbbell Curl': {
+    scene: A.inclineCurl(), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Arms hang', 'Curl up'],
+    setup: ['Set a bench to about 45° and lie back.', 'Let the arms hang straight down, palms forward.'],
+    steps: ['Curl the dumbbells up without moving the elbows forward.', 'Squeeze at the top.', 'Lower all the way to a full stretch.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Lifting the head and shoulders off the bench.', 'Swinging the dumbbells.', 'Going too heavy.'],
+    safety: 'Use light dumbbells; the stretched position is demanding on the front of the shoulder.',
+  },
+  'Cable Curl': {
+    scene: A.curl('cable'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Arms long', 'Curl up'],
+    setup: ['Attach a bar to the low pulley.', 'Stand close, palms up, elbows by your sides.'],
+    steps: ['Curl the bar up toward the shoulders.', 'Hold for a moment at the top.', 'Lower slowly against the cable.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Leaning back.', 'Elbows drifting forward.', 'Letting the stack slam.'],
+    safety: 'Stand close enough that the cable pulls straight up, not from far in front.',
+  },
+  'Concentration Curl': {
+    scene: A.concentrationCurl(), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Arm long', 'Curl up'],
+    setup: ['Sit on a bench, feet wide.', 'Brace the back of the working arm against the inside of the thigh.'],
+    steps: ['Let the arm hang straight with the dumbbell.', 'Curl it up toward the shoulder.', 'Squeeze, then lower slowly.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Using the leg to push the arm.', 'Lifting the elbow off the thigh.', 'Rushing reps.'],
+    safety: 'Keep the free hand on the other knee to support your back.',
+  },
+  'EZ-Bar Curl': {
+    scene: A.curl('barbell'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Bar at thighs', 'Curl up'],
+    setup: ['Hold the angled parts of the EZ-bar, palms up.', 'Stand tall, elbows tucked.'],
+    steps: ['Curl the bar up toward the shoulders.', 'Keep the elbows still.', 'Lower under control to straight arms.'],
+    breathing: CURL_BREATH,
+    mistakes: ['Swinging the hips.', 'Elbows flaring out.', 'Cutting the range short.'],
+    safety: 'The angled grip is easier on the wrists than a straight bar.',
+  },
+  'Triceps Pushdown': {
+    scene: A.pushdown('bar'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Hands at chest', 'Push down'],
+    setup: ['Attach a short bar to the high pulley.', 'Stand close, elbows tucked at your sides, slight forward lean.'],
+    steps: ['Push the bar down until the arms are straight.', 'Squeeze the triceps at the bottom.', 'Let the bar rise to chest height, elbows still.'],
+    breathing: PRESS_BREATH,
+    mistakes: ['Elbows moving forward and back.', 'Leaning over the bar to push with body weight.', 'Shrugging the shoulders.'],
+    safety: 'Keep the wrists straight and stay close to the machine.',
+  },
+  'Skull Crusher': {
+    scene: A.skullCrusher(), secondary: [], difficulty: 'Intermediate', frames: ['Arms up', 'Lower to forehead'],
+    setup: ['Lie on a flat bench holding an EZ-bar or barbell over your chest.', 'Grip about shoulder-width.'],
+    steps: ['Tilt the arms slightly back toward your head.', 'Bend only the elbows, lowering the bar toward the forehead.', 'Extend the arms back to the start.'],
+    breathing: 'Breathe in as you lower, breathe out as you extend.',
+    mistakes: ['Elbows flaring out wide.', 'Upper arms swinging.', 'Going too heavy.'],
+    safety: 'Lower the bar slowly and stop just above the forehead; use a spotter for heavier sets.',
+  },
+  'Overhead Triceps Extension': {
+    scene: A.overheadExtension(), secondary: [], difficulty: 'Beginner', frames: ['Behind head', 'Extend up'],
+    setup: ['Hold one dumbbell with both hands overhead.', 'Stand or sit tall, abs tight.'],
+    steps: ['Lower the dumbbell behind your head by bending the elbows.', 'Keep the elbows pointing up and close to your head.', 'Extend the arms back overhead.'],
+    breathing: 'Breathe in as you lower, breathe out as you extend.',
+    mistakes: ['Elbows flaring wide.', 'Arching the lower back.', 'Lowering too fast.'],
+    safety: 'Hold the dumbbell securely by the top plate and keep your head out of its path.',
+  },
+  'Bench Dip': {
+    scene: P.benchDip(), secondary: ['front-delts', 'mid-chest'], difficulty: 'Beginner', frames: ['Arms straight', 'Lower'],
+    setup: ['Sit on the edge of a bench, hands beside the hips, fingers forward.', 'Slide forward off the bench, legs out in front.'],
+    steps: ['Bend the elbows and lower the hips toward the floor.', 'Stop when the elbows reach about 90°.', 'Press back up to straight arms.'],
+    breathing: 'Breathe in as you lower, breathe out as you press up.',
+    mistakes: ['Going too deep.', 'Elbows flaring out.', 'Hips drifting away from the bench.'],
+    safety: 'Stop at 90° at the elbow; deeper dips strain the front of the shoulder.',
+  },
+  'Rope Pushdown': {
+    scene: A.pushdown('rope'), secondary: ['forearms'], difficulty: 'Beginner', frames: ['Hands at chest', 'Push & spread'],
+    setup: ['Attach a rope to the high pulley.', 'Stand close, elbows pinned at your sides.'],
+    steps: ['Push the rope down until the arms are straight.', 'Pull the rope ends apart at the bottom.', 'Let the rope rise slowly to chest height.'],
+    breathing: PRESS_BREATH,
+    mistakes: ['Elbows drifting forward.', 'Leaning over the rope.', 'Rushing the return.'],
+    safety: 'Keep the movement at the elbow; the shoulders stay still.',
+  },
+  'Diamond Push-up': {
+    scene: P.pushUp('floor'), primary: ['triceps'], secondary: ['mid-chest', 'front-delts', 'abs'], difficulty: 'Intermediate', frames: ['Top', 'Bottom'],
+    setup: ['Hands together under the chest, thumbs and index fingers touching.', 'Body straight from head to heels.'],
+    steps: ['Lower your chest toward your hands.', 'Keep the elbows close to the body.', 'Press back up to straight arms.'],
+    breathing: 'Breathe in on the way down, breathe out as you push.',
+    mistakes: ['Hips sagging.', 'Elbows flaring out.', 'Partial reps.'],
+    safety: 'Do them from your knees or with hands on a bench if your wrists or elbows complain.',
+  },
+  'Triceps Kickback': {
+    scene: A.kickback(), secondary: ['rear-delts'], difficulty: 'Beginner', frames: ['Elbow bent', 'Extend back'],
+    setup: ['Hinge forward with a flat back, one hand on a bench.', 'Upper arm alongside the body, elbow bent 90°.'],
+    steps: ['Straighten the arm back until it is in line with the body.', 'Squeeze the triceps.', 'Bend back to 90° slowly.'],
+    breathing: PRESS_BREATH,
+    mistakes: ['Upper arm dropping down.', 'Swinging the weight.', 'Rounded back.'],
+    safety: 'Use a light dumbbell; this works best with a pause at full extension.',
+  },
+  'Close-Grip Bench Press': {
+    scene: P.benchPress('flat', 'barbell'), primary: ['triceps'], secondary: ['mid-chest', 'front-delts'], difficulty: 'Intermediate', frames: ['Bar to chest', 'Press up'],
+    setup: ['Lie under the bar, hands about shoulder-width.', 'Feet flat, shoulder blades pinched.'],
+    steps: ['Unrack and hold the bar over the shoulders.', 'Lower it to the lower chest with the elbows tucked.', 'Press back up to straight arms.'],
+    breathing: 'Breathe in as you lower, breathe out as you press.',
+    mistakes: ['Hands too close, straining the wrists.', 'Elbows flaring out.', 'Bouncing off the chest.'],
+    safety: 'Keep the hands at shoulder width, not touching, and use a spotter for heavy sets.',
+  },
+};

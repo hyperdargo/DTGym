@@ -91,3 +91,24 @@ export interface PartVideo {
   readonly addedBy: string | null;
   readonly fetchedAt: Date;
 }
+
+/** A gym's change to one exercise's how-to poster: edited text and/or its own uploaded image. */
+export interface PosterOverride {
+  readonly id: string; // `${gymId}:${exerciseId}`
+  readonly gymId: string;
+  readonly exerciseId: string;
+  readonly content: PosterTextOverride;
+  readonly imageKey: string | null;
+  readonly imageMime: string | null;
+  readonly updatedBy: string;
+  readonly updatedAt: Date;
+}
+
+export interface PosterTextOverride {
+  readonly title?: string;
+  readonly setup?: readonly string[];
+  readonly steps?: readonly string[];
+  readonly breathing?: string;
+  readonly mistakes?: readonly string[];
+  readonly safety?: string;
+}
