@@ -29,7 +29,7 @@ export function SettingsPage({ gymId }: { gymId: string }) {
         <section className="card stack">
           <h2>{gym.data?.name ?? 'Gym'}</h2>
           <div className="small">Timezone: {gym.data?.timezone}</div>
-          <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={gym.data?.aiEnabled ?? true} onChange={(e) => toggleAi(e.target.checked)} /> AI features enabled for this gym</label>
+          <label className="check"><input type="checkbox" checked={gym.data?.aiEnabled ?? true} onChange={(e) => toggleAi(e.target.checked)} /><span>AI features enabled for this gym</span></label>
         </section>
         <section className="card stack">
           <h2>Gym-specific AI provider</h2>

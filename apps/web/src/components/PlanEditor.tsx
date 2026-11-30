@@ -81,7 +81,7 @@ export function PlanEditor({ week, exercises, onSaved, onCancel }: {
         <div key={d.dayOfWeek} className="card stack">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <strong>{DAYS[d.dayOfWeek]}</strong>
-            <label className="check small"><input type="checkbox" checked={d.rest} onChange={(e) => updateDay(d.dayOfWeek, (x) => ({ ...x, rest: e.target.checked }))} /> Rest day</label>
+            <label className="check small"><input type="checkbox" checked={d.rest} onChange={(e) => updateDay(d.dayOfWeek, (x) => ({ ...x, rest: e.target.checked }))} /><span>Rest day</span></label>
           </div>
           {!d.rest && (
             <>

@@ -172,7 +172,7 @@ export function WorkoutsPage() {
           })}
           {session && (
             <div className="row">
-              <label className="check"><input type="checkbox" checked={pain} onChange={(e) => setPain(e.target.checked)} /> I felt pain during this workout</label>
+              <label className="check"><input type="checkbox" checked={pain} onChange={(e) => setPain(e.target.checked)} /><span>I felt pain during this workout</span></label>
               <button className="btn primary" onClick={finish}>Finish workout</button>
             </div>
           )}

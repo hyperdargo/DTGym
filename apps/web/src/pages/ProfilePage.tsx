@@ -45,17 +45,17 @@ export function ProfilePage() {
           {me && <AccountSettings api={api} user={me} onChanged={() => void refresh()} />}
           <section className="card stack">
             <h2>Chat history</h2>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.chatHistoryEnabled} onChange={(e) => save({ chatHistoryEnabled: e.target.checked })} /> Keep chat history (turning off deletes it)</label>
+            <label className="check"><input type="checkbox" checked={s.chatHistoryEnabled} onChange={(e) => save({ chatHistoryEnabled: e.target.checked })} /><span>Keep chat history (turning off deletes it)</span></label>
             <button className="btn" onClick={deleteChats}>Delete all conversations</button>
             <p className="small muted">AI coach settings (on/off, motivation messages) are managed by your gym.</p>
           </section>
           <section className="card stack">
             <h2>Privacy &amp; consent</h2>
-            <ul className="small">{(notice.data?.text ?? []).map((t) => <li key={t}>{t}</li>)}</ul>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useWorkoutData} onChange={(e) => save({ consent: { useWorkoutData: e.target.checked }, acceptNotice: true })} /> Share workout history</label>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useProfile} onChange={(e) => save({ consent: { useProfile: e.target.checked }, acceptNotice: true })} /> Share goals, experience &amp; equipment</label>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useTrainerNotes} onChange={(e) => save({ consent: { useTrainerNotes: e.target.checked }, acceptNotice: true })} /> Share trainer instructions</label>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.consent.useBodyStats ?? false} onChange={(e) => save({ consent: { useBodyStats: e.target.checked }, acceptNotice: true })} /> Share body stats (age, height, latest weight, goal; never sex)</label>
+            <ul className="small notice-list">{(notice.data?.text ?? []).map((t) => <li key={t}>{t}</li>)}</ul>
+            <label className="check"><input type="checkbox" checked={s.consent.useWorkoutData} onChange={(e) => save({ consent: { useWorkoutData: e.target.checked }, acceptNotice: true })} /><span>Share workout history</span></label>
+            <label className="check"><input type="checkbox" checked={s.consent.useProfile} onChange={(e) => save({ consent: { useProfile: e.target.checked }, acceptNotice: true })} /><span>Share goals, experience &amp; equipment</span></label>
+            <label className="check"><input type="checkbox" checked={s.consent.useTrainerNotes} onChange={(e) => save({ consent: { useTrainerNotes: e.target.checked }, acceptNotice: true })} /><span>Share trainer instructions</span></label>
+            <label className="check"><input type="checkbox" checked={s.consent.useBodyStats ?? false} onChange={(e) => save({ consent: { useBodyStats: e.target.checked }, acceptNotice: true })} /><span>Share body stats (age, height, latest weight, goal; never sex)</span></label>
             {s.consent.acceptedNoticeAt && <p className="small muted">Notice accepted {new Date(s.consent.acceptedNoticeAt).toLocaleDateString()}</p>}
           </section>
         </div>

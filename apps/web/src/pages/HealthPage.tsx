@@ -107,7 +107,7 @@ export function HealthPage() {
             <label>Remind every (minutes)<input className="input" name="reminderEveryMin" type="number" min={15} max={480} defaultValue={p.reminderEveryMin} /></label>
             <label>From<input className="input" name="reminderStart" type="time" defaultValue={p.reminderStart} /></label>
             <label>Until<input className="input" name="reminderEnd" type="time" defaultValue={p.reminderEnd} /></label>
-            <label className="row" style={{ alignSelf: 'end' }}><input type="checkbox" name="remindersOn" defaultChecked={p.remindersOn} /> Water reminders on</label>
+            <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" name="remindersOn" defaultChecked={p.remindersOn} /><span>Water reminders on</span></label>
           </div>
           <div className="row" style={{ marginTop: 12 }}><button className="btn primary">Save</button>{saved && <span className="small muted">{saved}</span>}</div>
           <p className="small muted" style={{ marginTop: 8 }}>On the web, reminders appear while DTGym is open. The Android app reminds you even when it's closed.</p>

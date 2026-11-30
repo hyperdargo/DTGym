@@ -46,7 +46,7 @@ export function SignupPage() {
         <div className="notice" role="note">
           <strong>Save your password somewhere safe.</strong> It can't be recovered: DTGym has no "forgot password" option and no reset email. If you lose it, only your gym admin can set a new one for you.
         </div>
-        <label className="row" style={{ display: 'flex', alignItems: 'flex-start' }}>
+        <label className="check">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} required />
           <span>I understand my password can't be recovered and I've saved it.</span>
         </label>

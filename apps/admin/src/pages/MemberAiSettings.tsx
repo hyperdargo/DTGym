@@ -47,7 +47,7 @@ export function MemberAiSettings({ memberId, name, onClose }: { memberId: string
       {saved && <p className="small" role="status">Saved.</p>}
       {!s ? <p className="muted">Loading…</p> : (
         <>
-          <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.aiEnabled} onChange={(e) => save({ aiEnabled: e.target.checked })} /> AI coach on for this member</label>
+          <label className="check"><input type="checkbox" checked={s.aiEnabled} onChange={(e) => save({ aiEnabled: e.target.checked })} /><span>AI coach on for this member</span></label>
           {s.aiBlocked && <p className="small muted">AI access is currently disabled for this member in the Members table.</p>}
           <label>Motivation messages
             <select value={s.motivation.frequency} onChange={(e) => save({ motivation: { frequency: e.target.value as Frequency } })}>
@@ -64,7 +64,7 @@ export function MemberAiSettings({ memberId, name, onClose }: { memberId: string
             <label>until<input className="input" type="time" value={s.motivation.quietHours?.end ?? ''} onChange={(e) => save({ motivation: { quietHours: { start: s.motivation.quietHours?.start ?? '22:00', end: e.target.value } } })} /></label>
           </div>
           {TRIGGERS.map(([key, label]) => (
-            <label key={key} className="row" style={{ display: 'flex' }}><input type="checkbox" checked={s.motivation.notifications[key]} onChange={(e) => save({ motivation: { notifications: { [key]: e.target.checked } } })} /> {label}</label>
+            <label key={key} className="check"><input type="checkbox" checked={s.motivation.notifications[key]} onChange={(e) => save({ motivation: { notifications: { [key]: e.target.checked } } })} /><span>{label}</span></label>
           ))}
         </>
       )}

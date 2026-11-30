@@ -99,10 +99,10 @@ export function AiManagementPage({ role }: { role: string }) {
         <section className="card stack">
           <h2>Policies</h2>
           <fieldset disabled={!canEdit || busy} className="stack" style={{ border: 0, padding: 0 }}>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={p.enabled} onChange={(e) => patch({ enabled: e.target.checked })} /> AI enabled for this provider</label>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={p.discovery.enabled} onChange={(e) => patch({ discovery: { enabled: e.target.checked } })} /> Automatic model discovery</label>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={p.policy.autoActivate} onChange={(e) => patch({ policy: { autoActivate: e.target.checked } })} /> Auto-activate preferred models (after a passing test)</label>
-            <label className="row" style={{ display: 'flex' }}><input type="checkbox" checked={p.pinned} onChange={(e) => patch({ pinned: e.target.checked })} /> Pin active model (no auto-update or rollback)</label>
+            <label className="check"><input type="checkbox" checked={p.enabled} onChange={(e) => patch({ enabled: e.target.checked })} /><span>AI enabled for this provider</span></label>
+            <label className="check"><input type="checkbox" checked={p.discovery.enabled} onChange={(e) => patch({ discovery: { enabled: e.target.checked } })} /><span>Automatic model discovery</span></label>
+            <label className="check"><input type="checkbox" checked={p.policy.autoActivate} onChange={(e) => patch({ policy: { autoActivate: e.target.checked } })} /><span>Auto-activate preferred models (after a passing test)</span></label>
+            <label className="check"><input type="checkbox" checked={p.pinned} onChange={(e) => patch({ pinned: e.target.checked })} /><span>Pin active model (no auto-update or rollback)</span></label>
             <label>Fallback models (comma separated)<input className="input" defaultValue={p.fallbackModels.join(', ')} onBlur={(e) => patch({ fallbackModels: csv(e.target.value) })} /></label>
             <label>Preferred models for auto-update<input className="input" defaultValue={p.policy.preferredModels.join(', ')} onBlur={(e) => patch({ policy: { preferredModels: csv(e.target.value) } })} /></label>
             <label>Manual model list (used if discovery is unsupported)<input className="input" defaultValue={p.manualModels.join(', ')} onBlur={(e) => patch({ manualModels: csv(e.target.value) })} /></label>

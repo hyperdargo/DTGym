@@ -140,7 +140,7 @@ export function RoutineSetup({ onSaved }: { readonly onSaved: (week: WeekView) =
           </select>
         </label>
       </div>
-      <label className="check small"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> Save my height, weight and age to track progress (you can delete them any time in Health)</label>
+      <label className="check small"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /><span>Save my height, weight and age to track progress (you can delete them any time in Health)</span></label>
       {error && <p className="error small" role="alert">{error}</p>}
       <div className="row"><button className="btn primary" disabled={busy}>{busy ? 'Building…' : 'Build my routine'}</button></div>
     </form>

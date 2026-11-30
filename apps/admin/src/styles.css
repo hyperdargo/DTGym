@@ -238,3 +238,8 @@ table tr:hover td { background: color-mix(in srgb, var(--surface-2) 45%, transpa
   .nav-group { display: contents; }
   .nav-label { display: none; }
 }
+
+/* Checkbox rows: the box stays beside its text at any width */
+label.check { display: flex; align-items: flex-start; gap: 10px; flex-wrap: nowrap; width: 100%; font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--text); cursor: pointer; }
+label.check input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 2px 0 0; cursor: pointer; }
+label.check > span { min-width: 0; overflow-wrap: anywhere; }
