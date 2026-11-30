@@ -30,7 +30,7 @@ import com.gym.app.ui.components.fmtKg
 import com.gym.app.ui.components.rememberLoad
 
 @Composable
-fun ProgressScreen(api: ApiClient, onWeight: () -> Unit) {
+fun ProgressScreen(api: ApiClient, onWeight: () -> Unit, onFood: () -> Unit) {
     var weeks by rememberSaveable { mutableStateOf(12) }
     val stats = rememberLoad(weeks) { api.stats(weeks) }
 
@@ -40,11 +40,26 @@ fun ProgressScreen(api: ApiClient, onWeight: () -> Unit) {
         LoadView(stats.state) { s ->
             KpiGrid(s)
             WeightLink(s, onWeight)
+            FoodLink(onFood)
             StreakCard(s)
             WeeklyCard(s)
             MuscleCard(s)
             RecordsCard(s)
             s.achievements?.let { AchievementsCard(it) }
+        }
+    }
+}
+
+/** Opens the optional food log. */
+@Composable
+private fun FoodLink(onFood: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onFood)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Food & calories", style = MaterialTheme.typography.titleMedium)
+                Text("Log meals and see eaten, burned and remaining calories. Optional.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

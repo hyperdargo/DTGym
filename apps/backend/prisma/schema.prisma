@@ -352,6 +352,7 @@ model WellnessPrefs {
   sex                 String?
   bodyGoal            String?
   checkInSnoozedUntil String?
+  foodConsent         Boolean @default(false)
 }
 
 model GymVisit {
@@ -373,6 +374,18 @@ model BodyLog {
   at       DateTime
 
   @@index([memberId])
+}
+
+model FoodLog {
+  id       String   @id
+  memberId String
+  date     String
+  meal     String
+  name     String
+  kcal     Int
+  at       DateTime
+
+  @@index([memberId, date])
 }
 
 model PartVideo {

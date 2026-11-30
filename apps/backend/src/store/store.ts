@@ -49,11 +49,12 @@ export interface Store {
   readonly gymVisits: Collection<W.GymVisit>;
   readonly bodyLogs: Collection<W.BodyLog>;
   readonly partVideos: Collection<W.PartVideo>;
+  readonly foodLogs: Collection<W.FoodLog>;
 }
 
 export const STORE_KEYS: readonly (keyof Store)[] = [
   'gyms', 'users', 'exercises', 'plans', 'sessions', 'aiProviders', 'aiModels', 'aiEvents',
   'aiRequests', 'aiCache', 'notifications', 'chatThreads', 'chatMessages', 'recommendations',
   'motivation', 'videos', 'ytPlaylists', 'quota', 'tracks', 'musicPlaylists', 'musicPrefs', 'downloads',
-  'dayOverrides', 'waterLogs', 'wellnessPrefs', 'gymVisits', 'bodyLogs', 'partVideos',
+  'dayOverrides', 'waterLogs', 'wellnessPrefs', 'gymVisits', 'bodyLogs', 'partVideos', 'foodLogs',
 ];

@@ -8,6 +8,7 @@ import { addPartVideo, curatedForGym, partList, removePartVideo, videosForPart }
 import { parse } from '../lib/validate.js';
 import { bodySummary, logWeight } from '../wellness/body.js';
 import { applyOverride, dismissOverride, upcomingOverrides } from '../wellness/day-override.js';
+import { addFood, foodDay, MEALS, removeFood, setFoodConsent } from '../wellness/food.js';
 import { logWater, removeWater, updateWellnessPrefs, waterToday, waterWeek } from '../wellness/hydration.js';
 import { checkIn, checkOut, visitSummary } from '../wellness/visits.js';
 import { bodyFacts, CARE_NOTE, checkInStatus, deleteBodyData, profileView, proposeBodyAdjustment, requireBodyConsent, setBodyConsent, snoozeCheckIn } from '../wellness/body-stats.js';
@@ -105,6 +106,36 @@ export function registerWellnessRoutes(app: FastifyInstance, ctx: AppContext): v
   app.get('/api/body/check-in', async (req) => ok(await checkInStatus(ctx, await member(req))));
   app.post('/api/body/check-in/snooze', async (req) => ok(await snoozeCheckIn(ctx, await member(req))));
   app.post('/api/body/adjust', async (req) => ok(await proposeBodyAdjustment(ctx, await member(req))));
+
+  // ---- Food log (opt-in; turning it off deletes every entry)
+  const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+  const foodSchema = z.object({
+    name: z.string().trim().min(1).max(80),
+    kcal: z.number().int().min(0).max(5000),
+    meal: z.enum(MEALS),
+    date: DAY.optional(),
+  });
+  app.get('/api/food', async (req) => {
+    const q = parse(z.object({ date: DAY.optional() }), req.query);
+    return ok(await foodDay(ctx, await member(req), q.date));
+  });
+  app.post('/api/food', async (req) => {
+    const actor = await member(req);
+    const body = parse(foodSchema, req.body);
+    const log = await addFood(ctx, actor, body);
+    return ok(await foodDay(ctx, actor, log.date));
+  });
+  app.delete('/api/food/:id', async (req) => {
+    const actor = await member(req);
+    const log = await removeFood(ctx, actor.id, id(req));
+    return ok(await foodDay(ctx, actor, log.date).catch(() => foodDay(ctx, actor)));
+  });
+  app.put('/api/food/consent', async (req) => {
+    const actor = await member(req);
+    const body = parse(z.object({ on: z.boolean() }), req.body);
+    await setFoodConsent(ctx, actor.id, body.on);
+    return ok(await foodDay(ctx, actor));
+  });
 
   // ---- Member-confirmed day changes (trainer plan untouched)
   app.get('/api/coach/day-overrides', async (req) => {

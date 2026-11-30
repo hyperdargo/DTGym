@@ -137,6 +137,13 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore) 
     suspend fun setHeight(cm: Double): BodySummary = Parse.body(patch("/api/body/profile", JSONObject().put("heightCm", cm)) as JSONObject)
     suspend fun logDailyWeight(kg: Double): BodySummary = Parse.body(post("/api/body", JSONObject().put("weightKg", kg).put("tune", false)) as JSONObject)
 
+    // ---- Food log (opt-in) ---------------------------------------------------------------------
+    suspend fun foodDay(date: String? = null): FoodDay = FoodParse.day(get(if (date == null) "/api/food" else "/api/food?date=$date") as JSONObject)
+    suspend fun addFood(name: String, kcal: Int, meal: String, date: String): FoodDay =
+        FoodParse.day(post("/api/food", JSONObject().put("name", name.trim()).put("kcal", kcal).put("meal", meal).put("date", date)) as JSONObject)
+    suspend fun removeFood(id: String): FoodDay = FoodParse.day(delete("/api/food/$id") as JSONObject)
+    suspend fun setFoodLogging(on: Boolean): FoodDay = FoodParse.day(call(request("/api/food/consent").put(JSONObject().put("on", on).toString().toRequestBody(jsonType))) as JSONObject)
+
     // ---- Coach history -----------------------------------------------------------------------
     suspend fun latestThreadId(): String? = (get("/api/coach/threads") as JSONArray).let { if (it.length() == 0) null else it.getJSONObject(0).getString("id") }
     suspend fun threadMessages(id: String): List<ChatHistoryMessage> = (get("/api/coach/threads/$id") as JSONArray).mapObjects(Parse::chatMessage)

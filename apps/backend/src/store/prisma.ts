@@ -13,6 +13,7 @@ const DELEGATES: Readonly<Record<keyof Store, string>> = {
   recommendations: 'recommendation', motivation: 'motivationMessage', videos: 'youtubeVideo', ytPlaylists: 'youtubePlaylist',
   quota: 'quotaDay', tracks: 'track', musicPlaylists: 'musicPlaylist', musicPrefs: 'musicPrefs', downloads: 'downloadGrant',
   dayOverrides: 'dayOverride', waterLogs: 'waterLog', wellnessPrefs: 'wellnessPrefs', gymVisits: 'gymVisit', bodyLogs: 'bodyLog', partVideos: 'partVideo',
+  foodLogs: 'foodLog',
 };
 
 interface Delegate {

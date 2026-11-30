@@ -68,6 +68,16 @@ export type BodyGoal = 'strength' | 'muscle' | 'fat_loss' | 'fitness' | 'enduran
 export interface BodyProfile { consent: boolean; consentAt: string | null; heightCm: number | null; birthYear: number | null; age: number | null; sex: 'female' | 'male' | 'other' | null; goal: BodyGoal | null }
 export interface CheckIn { consent: boolean; due: boolean; notifyNow: boolean; lastDate: string | null; daysSince: number | null; nextDue: string; prompt: string; careNote: string }
 export interface BodyAdjustment { override: DayOverride | null; message: string; reasons: string[]; careNotes: string[] }
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export interface FoodEntry { id: string; date: string; meal: MealSlot; name: string; kcal: number; at: string }
+export interface CalorieTarget { kcal: number; restingKcal: number; maintenanceKcal: number; adjustment: number; basis: string[] }
+export interface FoodDay {
+  consent: boolean; date: string; today: string;
+  meals: { meal: MealSlot; kcal: number; items: FoodEntry[] }[];
+  eatenKcal: number; burned: { kcal: number; workouts: number };
+  target: CalorieTarget | null; missing: string[]; targetNote: string | null; remainingKcal: number | null;
+  week: { date: string; kcal: number }[]; careNote: string;
+}
 export interface BodySummary { logs: { id: string; date: string; weightKg: number }[]; latest: { weightKg: number; date: string } | null; changeKg: number | null; heightCm: number | null; bmi: { value: number; category: string } | null; note: string; profile: BodyProfile; trendKgPerWeek: number | null; careNote: string; checkIn: CheckIn; adjustment?: BodyAdjustment | null }
 export interface DayOverride { id: string; date: string; dayOfWeek: number; title: string; focus: string; exercises: PlanExercise[]; status: 'proposed' | 'active' | 'dismissed'; request: string }
 export interface PartVideos { part: { key: string; label: string }; videos: { youtubeId: string; title: string; channelTitle: string; source: string }[]; searchEnabled: boolean }

@@ -7,7 +7,7 @@ import { notFound } from '../lib/errors.js';
 import type { WaterLog, WellnessPrefs } from '../store/wellness-types.js';
 
 export const DEFAULT_WELLNESS = { waterGoalMl: 3000, remindersOn: true, reminderEveryMin: 90, reminderStart: '08:00', reminderEnd: '21:00', heightCm: null,
-  bodyConsent: false, bodyConsentAt: null, birthYear: null, sex: null, bodyGoal: null, checkInSnoozedUntil: null } as const;
+  bodyConsent: false, bodyConsentAt: null, birthYear: null, sex: null, bodyGoal: null, checkInSnoozedUntil: null, foodConsent: false } as const;
 export const GLASS_ML = 250;
 
 export async function getWellnessPrefs(ctx: AppContext, memberId: string): Promise<WellnessPrefs> {

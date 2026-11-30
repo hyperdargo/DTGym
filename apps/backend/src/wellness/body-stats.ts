@@ -2,7 +2,7 @@
 // deterministic "tune my next workout" proposal built from them. The proposal reuses the day-override
 // flow: it is only a suggestion until the member taps to accept, and the trainer's plan never changes.
 //
-// Care rules: no calorie targets, no diet advice, no pressure about weight. Fast changes or a very
+// Care rules: no diet advice (the opt-in food log in food.ts owns the only calorie estimate), no pressure about weight. Fast changes or a very
 // low BMI never increase training load, and they point the member to a professional instead.
 import type { AppContext } from '../core/context.js';
 import { activePlan, dayName, localDateIn, memberTimezone, minutesIn, nextDateFor, planDayFor, shiftDate, weekdayOfDate } from '../core/schedule.js';
@@ -26,7 +26,7 @@ export const GOAL_LABELS: Readonly<Record<BodyGoal, string>> = {
 
 export const CARE_NOTE =
   'Weight naturally moves up and down day to day. This check-in only tunes your training. It is not a judgement, ' +
-  'and DTGym never gives diet or calorie targets. For nutrition or weight-change advice, talk to a doctor or registered dietitian.';
+  'and it never changes your diet. For nutrition or weight-change advice, talk to a doctor or registered dietitian.';
 
 // ---------------------------------------------------------------- pure helpers
 

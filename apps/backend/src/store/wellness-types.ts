@@ -43,6 +43,8 @@ export interface WellnessPrefs {
   readonly sex: BodySex | null;
   readonly bodyGoal: BodyGoal | null;
   readonly checkInSnoozedUntil: string | null; // YYYY-MM-DD
+  // Food logging is opt-in too: off by default, and turning it off deletes every food entry.
+  readonly foodConsent: boolean;
 }
 
 export type BodySex = 'female' | 'male' | 'other';
@@ -62,6 +64,18 @@ export interface BodyLog {
   readonly memberId: string;
   readonly date: string;
   readonly weightKg: number;
+  readonly at: Date;
+}
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+export interface FoodLog {
+  readonly id: string;
+  readonly memberId: string;
+  readonly date: string; // YYYY-MM-DD in the gym timezone
+  readonly meal: MealSlot;
+  readonly name: string;
+  readonly kcal: number;
   readonly at: Date;
 }
 
