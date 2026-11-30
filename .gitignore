@@ -37,3 +37,6 @@ apps/android/app/release/
 .DS_Store
 Thumbs.db
 .claude/
+
+# launch video project (local only)
+launch-video/
