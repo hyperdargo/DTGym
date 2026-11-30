@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { YouTubeEmbed } from '@gym/ui-core';
 import { api, type Exercise, type Video } from '../api';
 import { CoachLink } from '../components/CoachLink';
+import { ExercisePoster } from '../components/ExercisePoster';
 import { useAsync } from '../components/useAsync';
 import { GoalBoxes, GroupIcon, groupLabel } from '../components/ExerciseMeta';
 import { estimateSetKcal, KCAL } from '../lib/calories';
@@ -28,6 +29,11 @@ export function ExerciseDetailPage() {
       <h1 className="row"><GroupIcon group={exercise.muscleGroup} size="lg" /> {exercise.name}</h1>
       <p className="muted"><span className="tag">{groupLabel(exercise.muscleGroup)}</span> <span className="tag">{exercise.equipment}</span>{exercise.kind && <> <span className="tag">{exercise.kind}</span></>}</p>
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(260px, 1fr)' }}>
+        <div className="stack">
+        <section className="card" aria-labelledby="how-to-heading">
+          <h2 id="how-to-heading">How to do it</h2>
+          <ExercisePoster exerciseId={exercise.id} name={exercise.name} />
+        </section>
         <section className="card">
           {current ? (
             <>
@@ -41,9 +47,10 @@ export function ExerciseDetailPage() {
           )}
           {videos.filter((v) => UNAVAILABLE[v.status]).map((v) => <p key={v.id} className="notice">{UNAVAILABLE[v.status]}</p>)}
         </section>
+        </div>
         <aside className="stack">
           <div className="card">
-            <h2>How to</h2>
+            <h2>Quick cues</h2>
             <p>{exercise.instructions || 'No instructions yet.'}</p>
             <div className="row"><CoachLink question={`Give me form cues for ${exercise.name}.`} label="Form cues" /><CoachLink question={`Suggest an alternative to ${exercise.name} with my equipment.`} label="Alternative" /></div>
           </div>
