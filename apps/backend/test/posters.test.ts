@@ -75,3 +75,10 @@ describe('image sniffing', () => {
     expect(sniffImage(Buffer.alloc(0))).toBeNull();
   });
 });
+
+describe('poster chips', () => {
+  it('does not repeat the equipment as the kind', () => {
+    const plank = buildPoster(asExercise(EXERCISE_LIBRARY.find((x) => x.name === 'Plank')!));
+    expect(plank.svg.match(/>Bodyweight</g)).toHaveLength(1);
+  });
+});

@@ -28,7 +28,7 @@ export function ExerciseDetailPage() {
     <>
       <h1 className="row"><GroupIcon group={exercise.muscleGroup} size="lg" /> {exercise.name}</h1>
       <p className="muted"><span className="tag">{groupLabel(exercise.muscleGroup)}</span> <span className="tag">{exercise.equipment}</span>{exercise.kind && <> <span className="tag">{exercise.kind}</span></>}</p>
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(260px, 1fr)' }}>
+      <div className="grid exercise-detail-grid">
         <div className="stack">
         <section className="card" aria-labelledby="how-to-heading">
           <h2 id="how-to-heading">How to do it</h2>

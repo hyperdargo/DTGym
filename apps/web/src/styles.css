@@ -485,3 +485,5 @@ label.check > span { min-width: 0; overflow-wrap: anywhere; }
 .poster-viewer-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: rgb(11 11 12 / 0.92); }
 .poster-viewer-body { height: calc(100dvh - 60px); overflow: auto; touch-action: pan-x pan-y pinch-zoom; }
 .poster-viewer-body img { display: block; margin: 0 auto; max-width: none; }
+.exercise-detail-grid { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+@media (max-width: 760px) { .exercise-detail-grid { grid-template-columns: minmax(0, 1fr); } }

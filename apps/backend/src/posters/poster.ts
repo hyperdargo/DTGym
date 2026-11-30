@@ -129,7 +129,8 @@ export function renderPoster(c: PosterContent, scene: Scene, alt: string): strin
   parts.push(title);
   y = afterTitle + 8;
   let x = M;
-  for (const [label, icon] of [[c.groupLabel, ''], [c.equipment, 'eq'], [c.kind, '']] as const) {
+  const kind = c.kind.toLowerCase() === c.equipment.toLowerCase() ? '' : c.kind; // no "Bodyweight" twice
+  for (const [label, icon] of [[c.groupLabel, ''], [c.equipment, 'eq'], [kind, '']] as const) {
     if (!label) continue;
     const [svg, nx] = chip(x, y, label.charAt(0).toUpperCase() + label.slice(1), icon ? equipmentIcon(c.equipment, x + 16, y + 9, 34, COLORS.ember) : '');
     parts.push(svg);
