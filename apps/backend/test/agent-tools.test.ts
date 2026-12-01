@@ -78,6 +78,15 @@ describe('coach tools: writes (member)', () => {
     expect(((await read(env, 'get_today')) as { day: { title: string } }).day?.title).toMatch(/Chest/);
   });
 
+  it('change_schedule: a missed past day ("last monday") moves its workout to the next day', async () => {
+    const t = await httpApp();
+    t.clock.now = new Date('2026-12-01T09:00:00Z'); // Tuesday
+    const env = await envAs(t, t.member);
+    await write(env, 'change_schedule', { kind: 'rest', day: 'last monday', shift: true, sick: true });
+    expect(((await read(env, 'get_today')) as { day: { title: string } }).day?.title).toBe('Chest & Triceps (moved from Monday)');
+    await expect(proposeAction(toolByName('adjust_day_exercises')!, { day: 'yesterday', targets: [{ muscle: 'chest', count: 2 }] }, env, null)).rejects.toThrow(/passed/);
+  });
+
   it('adjust_day_exercises', async () => {
     const t = await httpApp();
     await write(await envAs(t, t.member), 'adjust_day_exercises', { day: 'today', targets: [{ muscle: 'chest', count: 2 }] }, { undo: true });

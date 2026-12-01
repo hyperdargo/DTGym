@@ -12,7 +12,8 @@ import type { PlanDay } from '../store/types.js';
 import type { DayOverride } from '../store/wellness-types.js';
 import { applyOverride, dismissOverride } from './day-override.js';
 
-export type DayRef = 'today' | 'tomorrow' | number; // number = weekday, 0 = Sunday
+/** number = the next such weekday (0 = Sunday); { last } = the most recent past one ("I was sick Monday"). */
+export type DayRef = 'today' | 'tomorrow' | 'yesterday' | number | { readonly last: number };
 
 export type ScheduleRequest =
   | { readonly kind: 'rest'; readonly day: DayRef; readonly shift: boolean; readonly sick: boolean }
@@ -31,6 +32,17 @@ const NOT_SICK = /\b(sick of|sick and tired|ill(ness)? of|sick (gains|pump|worko
 const REST = /\b(rest(ing)?|day off|off day|skip(ping)?|cancel|no (workout|training|gym)|take (it|today|the day|tomorrow) off|not (going|coming|training|working out)|can'?t (go|come|train|make it|work ?out)|won'?t (go|be able|make it|train))\b/;
 const SHIFT = /\b(shift(ed|ing)?|postpone|delay|push(ed|ing)?\b[^.!?]{0,30}?\b(back|forward|along|later|to tomorrow|by (a|one) day)|move (everything|the rest|the following|it all|all|my week|the week|my schedule)|following days?|rest of (the|my) week|days? along|one day (later|forward|back))\b/;
 const MOVE = /\b(move|reschedule|do)\b/;
+/** After a missed day: "shift by one", "push everything along", "catch up". */
+const CATCH_UP = /\b(shift(ed|ing)?|by one( day)?|one day (later|forward|back)|push(ed|ing)? (it |everything |them |the rest )?(back|forward|along)|catch(ing)? up|likewise)\b/;
+const MISSED = /\b(missed|skipped)\b/;
+
+/** "I was sick Monday, shift everything by one": Monday becomes a rest day and its workout moves to the next day, and so on. */
+function catchUpRequest(lower: string, sick: boolean): ScheduleRequest | null {
+  if (!CATCH_UP.test(lower)) return null;
+  const weekday = dayRefs(lower).find((r): r is number => typeof r === 'number');
+  const day: DayRef = /\byesterday\b/.test(lower) || weekday === undefined ? 'yesterday' : { last: weekday };
+  return { kind: 'rest', day, shift: true, sick };
+}
 const SWAP = /\b(swap|switch|exchange|trade|flip)\b/;
 const PAST = /\b(yesterday|last (week|night|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|was sick|got sick last)\b/;
 const QUESTION = /^\s*(how|what|why|which|when|where|should|is|are|does|do i|did)\b/;
@@ -49,10 +61,11 @@ function dayRefs(lower: string): DayRef[] {
 /** Pure parser. Returns null when the message isn't a request to rest, shift, move or swap days. */
 export function parseScheduleRequest(text: string): ScheduleRequest | null {
   const lower = text.toLowerCase().replace(/[’`]/g, "'");
-  if (PAST.test(lower)) return null;
   if (QUESTION.test(lower) && !ASKS_ACTION.test(lower)) return null;
   if (MUSCLE_COUNT.test(lower)) return null; // "only 3 chest today" is a one-day exercise swap, not a schedule change
   const sick = SICK.test(lower) && !NOT_SICK.test(lower);
+  // A day that already passed: only a catch-up request changes anything ("I was sick yesterday but trained today" doesn't).
+  if (PAST.test(lower) || MISSED.test(lower)) return catchUpRequest(lower, sick);
   const refs = dayRefs(lower);
   const distinct = refs.filter((r, i) => refs.indexOf(r) === i);
 
@@ -134,6 +147,8 @@ export function planScheduleChange(req: ScheduleRequest, dates: { readonly a: st
 function resolve(ref: DayRef, today: string, now: Date, tz: string): string {
   if (ref === 'today') return today;
   if (ref === 'tomorrow') return shiftDate(today, 1);
+  if (ref === 'yesterday') return shiftDate(today, -1);
+  if (typeof ref === 'object') return shiftDate(today, -(((weekdayOfDate(today) - ref.last + 7) % 7) || 7));
   return nextDateFor(now, tz, ref);
 }
 

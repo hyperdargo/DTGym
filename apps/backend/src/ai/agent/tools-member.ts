@@ -10,7 +10,7 @@ import { defineTool, ToolError, type AnyTool, type ToolEnv } from './types.js';
 
 const EVERYONE = ['MEMBER', 'TRAINER', 'GYM_ADMIN', 'SUPER_ADMIN'] as const;
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const dayArg = z.string().min(3).max(12).describe('"today", "tomorrow" or a weekday name like "tuesday"');
+const dayArg = z.string().min(3).max(20).describe('"today", "tomorrow", a weekday like "tuesday" (the next one), or a day that already passed: "yesterday" or "last monday"');
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD');
 const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe('HH:MM, 24-hour');
 
@@ -18,9 +18,19 @@ function toDayRef(text: string): DayRef {
   const t = text.trim().toLowerCase();
   if (t === 'today' || t === 'tonight') return 'today';
   if (t === 'tomorrow') return 'tomorrow';
-  const i = DAYS.findIndex((d) => d.startsWith(t.slice(0, 3)));
-  if (i < 0) throw new ToolError(`"${text}" is not a day. Use today, tomorrow or a weekday.`);
-  return i;
+  if (t === 'yesterday') return 'yesterday';
+  const past = /^(last|past|previous)\s+/.test(t);
+  const name = t.replace(/^(last|past|previous|this|next)\s+/, '');
+  const i = DAYS.findIndex((d) => d.startsWith(name.slice(0, 3)));
+  if (i < 0) throw new ToolError(`"${text}" is not a day. Use today, tomorrow, yesterday, a weekday or "last <weekday>".`);
+  return past ? { last: i } : i;
+}
+
+/** One-day exercise changes are only for today or a coming day. */
+function upcomingDayRef(text: string): 'today' | 'tomorrow' | number {
+  const ref = toDayRef(text);
+  if (ref === 'yesterday' || typeof ref === 'object') throw new ToolError('That day has passed. Pick today or a coming day.');
+  return ref;
 }
 
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -37,7 +47,7 @@ async function openSessionId(env: ToolEnv): Promise<string> {
 
 const changeSchedule = defineTool({
   name: 'change_schedule',
-  description: 'Change the member\'s own schedule for specific dates without touching the trainer\'s plan: make a day a rest/sick day (optionally shifting the following workouts one day later), move one day\'s workout to another day, or swap two days. Use this for "I\'m sick", "skip today", "postpone", "move", "swap".',
+  description: 'Change the member\'s own schedule for specific dates without touching the trainer\'s plan: make a day a rest/sick day (optionally shifting the following workouts one day later), move one day\'s workout to another day, or swap two days. Use this for "I\'m sick", "skip today", "postpone", "move", "swap". For a day they already missed ("I was sick Monday, shift everything by one"), use kind rest, day "last monday" (or "yesterday") and shift true: the missed workout moves to the next day and the rest of the week follows.',
   roles: EVERYONE,
   effect: 'write',
   params: z.object({
@@ -77,7 +87,7 @@ const adjustDay = defineTool({
       if (!part) throw new ToolError(`I don't know the muscle "${t.muscle}".`);
       return { part, generic: t.muscle.trim().split(/\s+/).length === 1, count: t.count };
     });
-    const p = await proposeOverride(env.ctx, env.actor, { targets, day: toDayRef(args.day) }, env.message ?? 'Coach: adjust day');
+    const p = await proposeOverride(env.ctx, env.actor, { targets, day: upcomingDayRef(args.day) }, env.message ?? 'Coach: adjust day');
     const names = p.override.exercises.map((e) => p.names.get(e.exerciseId) ?? 'Exercise');
     return { summary: `${dayName(p.override.dayOfWeek)} ${p.override.date}: ${p.override.title} (${names.join(', ')})`, data: { id: p.override.id } };
   },

@@ -192,3 +192,31 @@ describe('coach chat: sick day, shift, approve in chat, undo', () => {
     expect(system).toContain('"date":"2026-11-30"');
   });
 });
+
+// From production (2026-12-01): the member missed Monday and asked on Tuesday to shift by one.
+const MISSED_MESSAGE = 'so i was sick monday so i want u do shift by one like monday shift to tuesday likewise';
+
+describe('catching up a day that already passed', () => {
+  it('reads past-tense catch-up requests, and leaves plain past events alone', () => {
+    expect(parseScheduleRequest(MISSED_MESSAGE)).toEqual({ kind: 'rest', day: { last: 1 }, shift: true, sick: true });
+    expect(parseScheduleRequest('I missed yesterday, push everything back a day')).toMatchObject({ kind: 'rest', day: 'yesterday', shift: true });
+    expect(parseScheduleRequest('I was sick yesterday but trained today')).toBeNull();
+    expect(parseScheduleRequest('I missed my workout on monday')).toBeNull();
+  });
+
+  it('on Tuesday: Monday becomes a sick day and the missed workout moves to today', async () => {
+    const t = await httpApp();
+    t.clock.now = new Date('2026-12-01T09:00:00Z'); // Tuesday
+    const headers = await t.auth(t.member);
+    const chat = async (message: string, threadId?: string) =>
+      (await t.app.inject({ method: 'POST', url: '/api/coach/chat', headers, payload: { message, ...(threadId ? { threadId } : {}) } })).json().data;
+    const proposal = await chat(MISSED_MESSAGE);
+    expect(proposal.action).toMatchObject({ type: 'schedule_change', status: 'proposed', sick: true });
+    expect(proposal.action.changes.map((c: { date: string; rest: boolean; title: string }) => [c.date, c.rest ? 'rest' : c.title])).toEqual([
+      ['2026-11-30', 'rest'], ['2026-12-01', 'Chest & Triceps'], ['2026-12-02', 'Back & Biceps'],
+    ]);
+    await chat('yes', proposal.threadId);
+    const today = (await t.app.inject({ method: 'GET', url: '/api/workouts/today', headers })).json().data;
+    expect(today.day?.title).toBe('Chest & Triceps (moved from Monday)');
+  });
+});
