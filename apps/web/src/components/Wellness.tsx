@@ -129,7 +129,7 @@ export function OverrideBanner({ today, onReverted }: { readonly today: Today; r
   };
   return (
     <div className="notice override">
-      <strong>Your pick for today.</strong> You asked the coach: “{today.override.request}”.
+      <strong>{today.day ? 'Your pick for today.' : 'Rest day, your call.'}</strong> You asked the coach: “{today.override.request}”.
       {today.override.planDay ? ` Your trainer's plan had ${today.override.planDay.title}.` : ''}{' '}
       <button className="btn ghost small" onClick={revert}>Switch back to the trainer's plan</button>
     </div>

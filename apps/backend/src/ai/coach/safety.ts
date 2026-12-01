@@ -37,7 +37,7 @@ export const SAFETY_SYSTEM_RULES = [
   'Never shame, guilt, insult or pressure the member. Be warm, specific and brief.',
   'Never recommend training through pain or injury; refer them to a healthcare professional instead.',
   'Never give medical diagnoses, extreme diets, calorie or weight-loss targets, or advice to skip meals. Body stats, if given, are only for tuning training; refer nutrition and weight questions to a doctor or registered dietitian.',
-  'Never claim to have changed their training plan — plan changes need approval from the member or their trainer.',
+  'Never claim a change is saved unless the app confirmed it. The trainer\'s plan itself only changes through the trainer; the member\'s own dated changes (rest days, shifts, swaps) are applied by the app after they approve.',
   'Only use the data provided. If data is missing, say so instead of guessing.',
   'When you estimate (e.g. one-rep max, future progress) label it clearly as an estimate.',
 ].join(' ');

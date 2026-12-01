@@ -1,6 +1,6 @@
 // Gym check-in/out timer and attendance streak.
 import type { AppContext } from '../core/context.js';
-import { activePlan, localDateIn, memberTimezone, planDayFor, shiftDate, weekdayOfDate } from '../core/schedule.js';
+import { localDateIn, memberTimezone, restDayChecker, shiftDate, weekdayOfDate } from '../core/schedule.js';
 import { newId } from '../lib/crypto.js';
 import { badRequest } from '../lib/errors.js';
 import type { GymVisit } from '../store/wellness-types.js';
@@ -18,12 +18,12 @@ export function visitMinutes(v: GymVisit, now: Date): number {
  * Pure streak rule: consecutive days with a visit. Days with no visit only break the streak if
  * the member's plan had training scheduled; rest days are skipped. Today never breaks it (yet).
  */
-export function computeStreak(visitDates: ReadonlySet<string>, today: string, isRestDay: (weekday: number) => boolean, horizonDays = 400) {
+export function computeStreak(visitDates: ReadonlySet<string>, today: string, isRestDay: (weekday: number, date?: string) => boolean, horizonDays = 400) {
   let current = 0;
   for (let i = 0; i < horizonDays; i++) {
     const date = shiftDate(today, -i);
     if (visitDates.has(date)) current++;
-    else if (i === 0 || isRestDay(weekdayOfDate(date))) continue;
+    else if (i === 0 || isRestDay(weekdayOfDate(date), date)) continue;
     else break;
   }
   let best = 0;
@@ -33,7 +33,7 @@ export function computeStreak(visitDates: ReadonlySet<string>, today: string, is
   if (first) {
     for (let date = first; date <= today; date = shiftDate(date, 1)) {
       if (visitDates.has(date)) best = Math.max(best, ++run);
-      else if (date !== today && !isRestDay(weekdayOfDate(date))) run = 0;
+      else if (date !== today && !isRestDay(weekdayOfDate(date), date)) run = 0;
     }
   }
   return { current, best: Math.max(best, current) };
@@ -74,8 +74,7 @@ export async function visitSummary(ctx: AppContext, member: { id: string; gymId:
   const today = localDateIn(now, tz);
   const visits = (await ctx.store.gymVisits.find({ memberId: member.id })).sort((a, b) => b.checkInAt.getTime() - a.checkInAt.getTime());
   const sessions = await ctx.store.sessions.find({ memberId: member.id });
-  const plan = await activePlan(ctx, member.id);
-  const isRestDay = (weekday: number) => (plan ? planDayFor(plan, weekday) === null : false);
+  const isRestDay = await restDayChecker(ctx, member.id);
 
   const minutesByDate = new Map<string, number>();
   for (const v of visits) {
@@ -97,7 +96,7 @@ export async function visitSummary(ctx: AppContext, member: { id: string; gymId:
     streak: computeStreak(visitDates, today, isRestDay),
     calendar: Array.from({ length: 28 }, (_, i) => {
       const date = shiftDate(today, i - 27);
-      return { date, minutes: minutesByDate.get(date) ?? 0, visited: visitDates.has(date), restDay: isRestDay(weekdayOfDate(date)) };
+      return { date, minutes: minutesByDate.get(date) ?? 0, visited: visitDates.has(date), restDay: isRestDay(weekdayOfDate(date), date) };
     }),
     recent: visits.slice(0, 10).map((v) => ({ id: v.id, checkInAt: v.checkInAt.toISOString(), checkOutAt: v.checkOutAt?.toISOString() ?? null, minutes: visitMinutes(v, now), autoClosed: v.autoClosed })),
   };

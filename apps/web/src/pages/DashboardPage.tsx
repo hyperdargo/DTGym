@@ -46,6 +46,7 @@ export function DashboardPage() {
           {today.error && <p className="error">{today.error}</p>}
           {today.data && !today.data.day && (
             <div className="stack">
+              <OverrideBanner today={today.data} onReverted={() => void today.reload()} />
               <p className="hero-title">{today.data.planId ? 'Rest day' : 'No plan yet'}</p>
               <p className="muted">{today.data.planId ? 'Recovery counts too. Fancy something light anyway?' : 'Your trainer hasn’t assigned a plan. You can still log a free workout.'}</p>
               <div className="row"><Link className="btn" to="/workouts">Log a free workout</Link><CoachLink question="What should I train today?" /></div>

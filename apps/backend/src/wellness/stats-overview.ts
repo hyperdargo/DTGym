@@ -2,7 +2,7 @@
 // a day-by-day activity grid, streaks, muscle split, personal records and the weight trend.
 // Every number is computed from the member's own logs; calories are the same estimate as elsewhere.
 import type { AppContext } from '../core/context.js';
-import { activePlan, localDateIn, memberTimezone, planDayFor, shiftDate, weekdayOfDate } from '../core/schedule.js';
+import { activePlan, localDateIn, memberTimezone, restDayChecker, shiftDate, weekdayOfDate } from '../core/schedule.js';
 import { estimateOneRepMax } from '../ai/coach/stats.js';
 import type { WorkoutSession } from '../store/types.js';
 import { computeStreak, visitMinutes } from './visits.js';
@@ -17,7 +17,7 @@ export interface StatsInput {
   /** Sessions with their local calendar date. */
   readonly sessions: readonly { readonly date: string; readonly session: WorkoutSession }[];
   readonly visitMinutesByDate: ReadonlyMap<string, number>;
-  readonly isRestDay: (weekday: number) => boolean;
+  readonly isRestDay: (weekday: number, date?: string) => boolean;
   readonly bodyKg: number;
   readonly exercises: ReadonlyMap<string, { readonly name: string; readonly muscleGroup: string }>;
   /** null when the member has not turned weight tracking on. */
@@ -81,7 +81,7 @@ export function buildStats(input: StatsInput) {
   const activeDates = new Set([...input.visitMinutesByDate.keys(), ...input.sessions.map((s) => s.date)]);
   const days: { date: string; sets: number; minutes: number; active: boolean; restDay: boolean }[] = [];
   for (let d = from; d <= today; d = shiftDate(d, 1)) {
-    days.push({ date: d, sets: setsByDate.get(d) ?? 0, minutes: input.visitMinutesByDate.get(d) ?? 0, active: activeDates.has(d), restDay: input.isRestDay(weekdayOfDate(d)) });
+    days.push({ date: d, sets: setsByDate.get(d) ?? 0, minutes: input.visitMinutesByDate.get(d) ?? 0, active: activeDates.has(d), restDay: input.isRestDay(weekdayOfDate(d), d) });
   }
 
   return {
@@ -165,7 +165,7 @@ export async function statsOverview(ctx: AppContext, member: { id: string; gymId
   }
   const weightLogs = prefs.bodyConsent ? (await ctx.store.bodyLogs.find({ memberId: member.id })).map((l) => ({ date: l.date, weightKg: l.weightKg })) : null;
   const today = localDateIn(now, tz);
-  const isRestDay = (weekday: number) => (plan ? planDayFor(plan, weekday) === null : false);
+  const isRestDay = await restDayChecker(ctx, member.id);
   const dated = sessions.filter((s) => s.sets.length > 0).map((s) => ({ date: localDateIn(s.startedAt, tz), session: s }));
   const stats = buildStats({
     today, weeks, sessions: dated, visitMinutesByDate: minutes, isRestDay, bodyKg: body.kg,

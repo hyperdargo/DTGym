@@ -179,6 +179,8 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
     }
     suspend fun snoozeCheckIn(): BodyCheckIn = Parse.bodyCheckIn(post("/api/body/check-in/snooze") as JSONObject)
     suspend fun applyDayOverride(id: String) { post("/api/coach/day-overrides/$id/apply") }
+    /** Applies ("apply") or undoes ("dismiss") a multi-day schedule change as one. */
+    suspend fun scheduleChange(ids: List<String>, op: String) { post("/api/coach/day-overrides/batch", JSONObject().put("ids", JSONArray(ids)).put("op", op)) }
     suspend fun dismissDayOverride(id: String) { post("/api/coach/day-overrides/$id/dismiss") }
 
     suspend fun latestMotivation(): String? = (get("/api/coach/motivation/latest") as? JSONObject)?.optStringOrNull("text")

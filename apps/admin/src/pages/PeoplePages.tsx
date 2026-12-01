@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import type { Person } from '../types';
 import { MemberAiSettings } from './MemberAiSettings';
+import { MemberScheduleChanges } from './MemberScheduleChanges';
 import { useAsync } from '../useAsync';
 
 function AddPerson({ role, trainers, onAdded }: { role: 'MEMBER' | 'TRAINER'; trainers: Person[]; onAdded: () => void }) {
@@ -43,6 +44,7 @@ export function MembersPage() {
   };
   const [resetMsg, setResetMsg] = useState<string | null>(null);
   const [aiFor, setAiFor] = useState<Person | null>(null);
+  const [changesFor, setChangesFor] = useState<Person | null>(null);
   // Members can't recover passwords themselves; the gym admin sets a new one and tells them in person.
   const resetPassword = async (m: Person) => {
     const pw = window.prompt(`New password for ${m.name} (at least 10 characters). Give it to them in person.`);
@@ -61,16 +63,18 @@ export function MembersPage() {
       <AddPerson role="MEMBER" trainers={trainers.data ?? []} onAdded={() => void members.reload()} />
       <div className="card">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Trainer</th><th>AI coach</th><th>AI settings</th><th>Password</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Trainer</th><th>AI coach</th><th>AI settings</th><th>Schedule changes</th><th>Password</th></tr></thead>
           <tbody>{(members.data ?? []).map((m) => (
             <tr key={m.id}><td>{m.name}</td><td>{m.email}</td><td>{trainerName(m.trainerId)}</td>
               <td><button className="btn small" onClick={() => toggleAi(m)}>{m.aiBlocked ? 'Disabled — enable' : 'Enabled — disable'}</button></td>
               <td><button className="btn small" onClick={() => setAiFor(m)}>Edit</button></td>
+              <td><button className="btn small" onClick={() => setChangesFor(m)}>View</button></td>
               <td><button className="btn small" onClick={() => resetPassword(m)}>Set new password</button></td></tr>
           ))}</tbody>
         </table>
         {resetMsg && <p className="small" role="status">{resetMsg}</p>}
       </div>
+      {changesFor && <div style={{ marginTop: 16 }}><MemberScheduleChanges key={changesFor.id} memberId={changesFor.id} name={changesFor.name} onClose={() => setChangesFor(null)} /></div>}
       {aiFor && <div style={{ marginTop: 16 }}><MemberAiSettings key={aiFor.id} memberId={aiFor.id} name={aiFor.name} onClose={() => setAiFor(null)} /></div>}
     </>
   );

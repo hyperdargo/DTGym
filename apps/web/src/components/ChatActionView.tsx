@@ -30,6 +30,42 @@ export function DayOverrideAction({ action }: { readonly action: Extract<ChatAct
   );
 }
 
+/** Rest day / shift / move / swap: applied or undone as one change. A "yes" in chat arrives already applied. */
+export function ScheduleChangeAction({ action, answeredLater = false }: { readonly action: Extract<ChatAction, { type: 'schedule_change' }>; readonly answeredLater?: boolean }) {
+  const initial: Status = action.status === 'applied' ? 'applied' : action.status === 'undone' ? 'dismissed' : 'idle';
+  const [status, setStatus] = useState<Status>(initial);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState(initial === 'dismissed' ? "Back to your trainer's plan." : '');
+  const run = async (op: 'apply' | 'dismiss', next: Status) => {
+    setStatus('busy');
+    try {
+      await api.post('/api/coach/day-overrides/batch', { ids: action.overrideIds, op });
+      if (op === 'dismiss') setNote("Back to your trainer's plan.");
+      setStatus(next);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not update your schedule.');
+      setStatus('error');
+    }
+  };
+  if (status === 'applied') {
+    return (
+      <div className="notice row" role="status" style={{ marginTop: 8 }}>
+        <span>Schedule updated. <Link to="/workouts">Open workouts</Link></span>
+        <button className="btn ghost small" onClick={() => run('dismiss', 'dismissed')}>Undo</button>
+      </div>
+    );
+  }
+  if (status === 'dismissed') return <p className="small muted">{note}</p>;
+  if (status === 'idle' && answeredLater) return <p className="small muted">Answered below.</p>;
+  return (
+    <div className="row" style={{ marginTop: 8 }}>
+      <button className="btn primary" disabled={status === 'busy'} onClick={() => run('apply', 'applied')}>Apply</button>
+      <button className="btn" disabled={status === 'busy'} onClick={() => { setNote('Kept your current schedule.'); setStatus('dismissed'); }}>No thanks</button>
+      {status === 'error' && <span className="error small">{error}</span>}
+    </div>
+  );
+}
+
 function PartVideosAction({ action }: { readonly action: Extract<ChatAction, { type: 'part_videos' }> }) {
   const [index, setIndex] = useState(0);
   const current = action.videos[index];
@@ -81,9 +117,10 @@ function LogWorkoutAction({ action }: { readonly action: Extract<ChatAction, { t
   );
 }
 
-export function ChatActionView({ action }: { readonly action: ChatAction }) {
+export function ChatActionView({ action, answeredLater = false }: { readonly action: ChatAction; readonly answeredLater?: boolean }) {
   if (action.type === 'day_override') return <DayOverrideAction action={action} />;
   if (action.type === 'weekly_plan') return <WeeklyPlanAction action={action} />;
   if (action.type === 'log_workout') return <LogWorkoutAction action={action} />;
+  if (action.type === 'schedule_change') return <ScheduleChangeAction action={action} answeredLater={answeredLater} />;
   return <PartVideosAction action={action} />;
 }

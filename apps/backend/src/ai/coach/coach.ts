@@ -8,8 +8,9 @@ import { parseAdjustRequest } from '../../wellness/day-override.js';
 import { findPart } from '../../wellness/muscle-parts.js';
 import { parseWeekEdit, parseWeeklyRequest } from '../../wellness/weekly-plan.js';
 import { parseLogRequest } from '../../wellness/log-workout.js';
+import { parseScheduleRequest } from '../../wellness/schedule-change.js';
 
-export type Intent = 'today_workout' | 'week_view' | 'weekly_plan' | 'edit_week' | 'pain' | 'diet_safety' | 'body_adjust' | 'log_workout' | 'adjust_day' | 'part_video' | 'general';
+export type Intent = 'today_workout' | 'week_view' | 'weekly_plan' | 'edit_week' | 'pain' | 'diet_safety' | 'body_adjust' | 'log_workout' | 'adjust_day' | 'part_video' | 'schedule_change' | 'general';
 
 const BODY_ADJUST_PATTERN = /\b(adjust|tune|update|change|adapt|fit|base[d]?)\b.*\b(workouts?|plan|training|routine)\b.*\b(weight|age|height|body|goal|stats)\b|\b(for|to) my (weight|age|height|body|goal)\b/i;
 
@@ -24,10 +25,12 @@ export function classifyIntent(text: string): Intent {
   if (detectsExtremeDiet(text)) return 'diet_safety';
   if (BODY_ADJUST_PATTERN.test(text)) return 'body_adjust';
   if (parseLogRequest(text)) return 'log_workout';
-  if (parseWeeklyRequest(text)) return 'weekly_plan';
-  if (WEEK_VIEW_PATTERN.test(text)) return 'week_view';
   // A change to the routine ("make Tuesday legs only") vs a one-day swap ("only 3 chest today").
   const edit = parseWeekEdit(text);
+  // Dated changes: "I'm sick, make today a rest day and shift the week", "swap Tuesday and Thursday".
+  if (!edit?.permanent && parseScheduleRequest(text)) return 'schedule_change';
+  if (parseWeeklyRequest(text)) return 'weekly_plan';
+  if (WEEK_VIEW_PATTERN.test(text)) return 'week_view';
   const swap = parseAdjustRequest(text);
   if (edit && (edit.permanent || !swap)) return 'edit_week';
   if (swap) return 'adjust_day';
@@ -57,7 +60,7 @@ export async function coachPrompt(ctx: AppContext, member: User, history: readon
   return [
     {
       role: 'system',
-      content: `${SAFETY_SYSTEM_RULES} Answer in concise markdown. When you mention an exercise from the member's plan, use its exact name. The member's full weekly routine, with every day's exercises, sets, reps and target weights, is in weeklySchedule: use it when asked about any day. To record a workout they already did, tell them to say "I did today's workout in <time>, save it" and you will show a Save button. Member context (JSON): ${JSON.stringify(context)}`,
+      content: `${SAFETY_SYSTEM_RULES} Answer in concise markdown. When you mention an exercise from the member's plan, use its exact name. The member's full weekly routine, with every day's exercises, sets, reps and target weights, is in weeklySchedule: use it when asked about any day. To record a workout they already did, tell them to say "I did today's workout in <time>, save it" and you will show a Save button. You CAN change their schedule for specific dates: a rest or sick day, postponing a workout and shifting the following days, moving one day's workout to another day, or swapping two days. The app shows these as an Apply card, the member taps Apply or says "yes", and it is saved as their own dated change while the trainer's plan stays the same. Never tell them to change it in settings and never say you can't. If they ask for one of these, ask them to say it in one sentence, e.g. "make today a rest day and shift the rest of my week" or "swap Tuesday and Thursday". Dates and "today" use the member's local date in context.today.date. Member context (JSON): ${JSON.stringify(context)}`,
     },
     ...history.slice(-10),
     { role: 'user', content: question },

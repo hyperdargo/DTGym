@@ -56,6 +56,7 @@ fun HomeScreen(api: ApiClient, me: Me?, onCoach: () -> Unit, onWorkout: () -> Un
                         Column(Modifier.weight(1f)) {
                             Text("TODAY · ${t.dayName.uppercase()}", style = MaterialTheme.typography.labelSmall)
                             Text(t.title ?: if (t.planName == null) "No routine yet" else "Rest day", style = MaterialTheme.typography.headlineSmall)
+                            if (t.swapped && t.title == null) Text("You asked the coach for a rest day. Your trainer's plan is unchanged.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     t.done.forEach { d ->

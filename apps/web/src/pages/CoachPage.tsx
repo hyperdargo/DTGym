@@ -10,6 +10,12 @@ interface Msg { id: string; role: 'user' | 'assistant'; content: string; source?
 
 const SOURCE_LABEL: Record<string, string> = { recorded: 'From your plan', ai: 'AI coach', safety: 'Safety guidance' };
 
+/** A schedule proposal the member already answered in chat ("yes" / "undo") shouldn't still offer Apply. */
+function answeredLater(action: ChatAction, later: readonly Msg[]): boolean {
+  if (action.type !== 'schedule_change' || action.status !== 'proposed') return false;
+  return later.some((m) => m.action?.type === 'schedule_change' && m.action.status !== 'proposed' && m.action.overrideIds.some((id) => action.overrideIds.includes(id)));
+}
+
 export function CoachPage() {
   const [params, setParams] = useSearchParams();
   const threads = useAsync(() => api.get<Thread[]>('/api/coach/threads'));
@@ -111,12 +117,12 @@ export function CoachPage() {
               <p className="muted">Plan answers come straight from your assigned schedule. Everything else is AI-generated, so check big changes with your trainer.</p>
             </div>
           )}
-          {msgs.map((m) => (
+          {msgs.map((m, i) => (
             <div key={m.id} className={`bubble ${m.role}`}>
               {m.role === 'assistant' && m.source && <span className={`tag ${m.source === 'ai' ? 'ai' : m.source === 'recorded' ? 'recorded' : ''}`}>{SOURCE_LABEL[m.source] ?? m.source}</span>}
               {m.role === 'assistant' ? (m.content ? <Markdown text={m.content} /> : <span className="muted">Thinking…</span>) : m.content}
               {m.refs && m.refs.length > 0 && <div className="row small" style={{ marginTop: 6 }}>{m.refs.map((r) => <Link key={r.id} className="tag" to={`/exercises/${r.id}`}>{r.name}</Link>)}</div>}
-              {m.role === 'assistant' && m.action && m.content && <ChatActionView action={m.action} />}
+              {m.role === 'assistant' && m.action && m.content && <ChatActionView action={m.action} answeredLater={answeredLater(m.action, msgs.slice(i + 1))} />}
               {m.model?.fallback && <div className="small muted">Answered by a backup model.</div>}
             </div>
           ))}

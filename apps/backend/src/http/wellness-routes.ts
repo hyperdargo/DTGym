@@ -8,6 +8,7 @@ import { addPartVideo, curatedForGym, partList, removePartVideo, videosForPart }
 import { parse } from '../lib/validate.js';
 import { bodySummary, logWeight } from '../wellness/body.js';
 import { applyOverride, dismissOverride, upcomingOverrides } from '../wellness/day-override.js';
+import { applyBatch, dismissBatch } from '../wellness/schedule-change.js';
 import { addFood, foodDay, MEALS, removeFood, setFoodConsent } from '../wellness/food.js';
 import { logWater, removeWater, updateWellnessPrefs, waterToday, waterWeek } from '../wellness/hydration.js';
 import { checkIn, checkOut, visitSummary } from '../wellness/visits.js';
@@ -145,6 +146,12 @@ export function registerWellnessRoutes(app: FastifyInstance, ctx: AppContext): v
   });
   app.post('/api/coach/day-overrides/:id/apply', async (req) => ok(await applyOverride(ctx, await member(req), id(req))));
   app.post('/api/coach/day-overrides/:id/dismiss', async (req) => ok(await dismissOverride(ctx, await member(req), id(req))));
+  // A multi-day schedule change (rest + shift, move, swap) is applied or undone as one.
+  app.post('/api/coach/day-overrides/batch', async (req) => {
+    const actor = await member(req);
+    const body = parse(z.object({ ids: z.array(z.string().min(1).max(64)).min(1).max(14), op: z.enum(['apply', 'dismiss']) }), req.body);
+    return ok(body.op === 'apply' ? await applyBatch(ctx, actor, body.ids) : await dismissBatch(ctx, actor, body.ids));
+  });
   // Trainers see what their members changed.
   app.get('/api/members/:id/day-overrides', async (req) => {
     const actor = await member(req);

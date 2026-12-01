@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gym.app.data.ApiClient
 import com.gym.app.data.DayOverrideOffer
+import com.gym.app.data.ScheduleChangeOffer
 import com.gym.app.data.LogWorkoutOffer
 import com.gym.app.data.Parse
 import com.gym.app.ui.AppState
@@ -66,7 +67,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
             val id = api.latestThreadId() ?: return@runCatching
             val history = api.threadMessages(id)
             state.threadId = id
-            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan, m.logWorkout) }
+            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan, m.logWorkout, schedule = m.schedule) }
         }
         state.chatLoaded = true
     }
@@ -86,7 +87,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                     when (e.type) {
                         "meta" -> {
                             state.threadId = e.threadId ?: state.threadId
-                            replaceLast { it.copy(offer = e.dayOverride, plan = e.weeklyPlan, log = e.logWorkout) }
+                            replaceLast { it.copy(offer = e.dayOverride, plan = e.weeklyPlan, log = e.logWorkout, schedule = e.schedule) }
                         }
                         "delta" -> replaceLast { it.copy(text = it.text + e.text.orEmpty()) }
                         "error" -> replaceLast { it.copy(text = e.error ?: "The AI coach is temporarily unavailable.") }
@@ -107,6 +108,21 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                 else -> "Kept your trainer's plan."
             }
             state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(offerState = note) else l }
+        }
+    }
+
+    /** Apply / Undo for a rest day, shift, move or swap; "No thanks" just closes the card. */
+    fun scheduleOp(index: Int, offer: ScheduleChangeOffer, op: String?) {
+        scope.launch {
+            val result = if (op == null) Result.success(Unit) else runCatching { api.scheduleChange(offer.ids, op) }
+            val next = when {
+                result.isFailure -> offer
+                op == "apply" -> offer.copy(status = "applied")
+                op == "dismiss" -> offer.copy(status = "undone")
+                else -> offer.copy(status = "declined")
+            }
+            val note = result.exceptionOrNull()?.let { "Couldn't update: ${it.message ?: "try again"}" }
+            state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(schedule = next, offerState = note) else l }
         }
     }
 
@@ -142,6 +158,27 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                             }
                         }
                         line.plan?.let { UsePlanButton(api, it.name, it.schedule, it.replacesTrainerPlan) }
+                        line.schedule?.let { sc ->
+                            // A "yes" or "undo" typed later already answered this proposal.
+                            val answeredLater = sc.status == "proposed" && lines.drop(index + 1).any { l ->
+                                l.schedule?.let { it.status != "proposed" && it.ids.any(sc.ids::contains) } == true
+                            }
+                            when {
+                                answeredLater -> Text("Answered below.", style = MaterialTheme.typography.bodySmall)
+                                else -> when (sc.status) {
+                                "proposed" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { scheduleOp(index, sc, "apply") }) { Text("Apply") }
+                                    OutlinedButton(onClick = { scheduleOp(index, sc, null) }) { Text("No thanks") }
+                                }
+                                "applied" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Schedule updated.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                    OutlinedButton(onClick = { scheduleOp(index, sc, "dismiss") }) { Text("Undo") }
+                                }
+                                "undone" -> Text("Back to your trainer's plan.", style = MaterialTheme.typography.bodySmall)
+                                else -> Text("Kept your current schedule.", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                         val log = line.log
                         if (log != null && line.offerState == null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

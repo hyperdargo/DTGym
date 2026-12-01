@@ -74,6 +74,33 @@ export async function activeOverride(ctx: AppContext, memberId: string, date: st
   return (await ctx.store.dayOverrides.find({ memberId, date })).find((o) => o.status === 'active') ?? null;
 }
 
+/** A dated "no training" override: a rest day, sick day or skipped day the member confirmed. */
+export const REST_FOCUS = 'rest';
+export const isRestOverride = (o: Pick<DayOverride, 'focus' | 'exercises'>): boolean => o.focus === REST_FOCUS && o.exercises.length === 0;
+
+/** The workout that actually applies on a date: the member's active override, else the trainer's plan day. */
+export function effectiveDay(plan: Plan | null, overrides: readonly DayOverride[], date: string): PlanDay | null {
+  const dow = weekdayOfDate(date);
+  const o = overrides.find((x) => x.date === date && x.status === 'active');
+  if (o) return isRestOverride(o) ? null : { dayOfWeek: dow, title: o.title, focus: o.focus, exercises: o.exercises };
+  return plan ? planDayFor(plan, dow) : null;
+}
+
+/**
+ * Rest-day check for streaks: confirmed rest/sick overrides count as rest, and a workout moved onto
+ * a plan rest day counts as training. Without a date it falls back to the weekly plan.
+ */
+export async function restDayChecker(ctx: AppContext, memberId: string): Promise<(weekday: number, date?: string) => boolean> {
+  const plan = await activePlan(ctx, memberId);
+  const active = (await ctx.store.dayOverrides.find({ memberId })).filter((o) => o.status === 'active');
+  const byDate = new Map(active.map((o) => [o.date, o] as const));
+  return (weekday, date) => {
+    const o = date ? byDate.get(date) : undefined;
+    if (o) return isRestOverride(o);
+    return plan ? planDayFor(plan, weekday) === null : false;
+  };
+}
+
 export async function todaysWorkout(ctx: AppContext, memberId: string, gymId: string): Promise<TodayWorkout> {
   const tz = await memberTimezone(ctx, gymId);
   const now = ctx.now();
@@ -88,7 +115,7 @@ export async function todaysWorkout(ctx: AppContext, memberId: string, gymId: st
     dayName: dayName(dow),
     planId: plan?.id ?? null,
     planName: plan?.name ?? null,
-    day: override ? { dayOfWeek: dow, title: override.title, focus: override.focus, exercises: override.exercises } : planDay,
+    day: override ? (isRestOverride(override) ? null : { dayOfWeek: dow, title: override.title, focus: override.focus, exercises: override.exercises }) : planDay,
     override: override ? { id: override.id, source: override.source, request: override.request, planDay } : null,
   };
 }

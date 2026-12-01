@@ -3,7 +3,7 @@
 // plan the member confirms; nothing is saved until they tap "Use this plan".
 import type { Actor } from '../core/access.js';
 import type { AppContext } from '../core/context.js';
-import { activePlan, dayName, localDateIn, memberTimezone, weekdayOfDate } from '../core/schedule.js';
+import { activePlan, dayName, isRestOverride, localDateIn, memberTimezone, shiftDate, weekdayOfDate } from '../core/schedule.js';
 import { newId } from '../lib/crypto.js';
 import { badRequest } from '../lib/errors.js';
 import type { Experience, Plan, PlanDay, User } from '../store/types.js';
@@ -97,6 +97,14 @@ export async function describeActiveWeek(ctx: AppContext, member: Pick<User, 'id
     if (!d.title) { lines.push(`**${d.dayName}**${d.isToday ? ' (today)' : ''} — rest`); continue; }
     lines.push(`**${d.dayName}${d.isToday ? ' (today)' : ''} — ${d.title}**`);
     for (const e of d.exercises) lines.push(`- ${e.name} — ${e.sets} × ${e.reps}${e.targetWeightKg ? ` @ ${e.targetWeightKg} kg` : ''}`);
+  }
+  const today = localDateIn(ctx.now(), await memberTimezone(ctx, member.gymId));
+  const changes = (await ctx.store.dayOverrides.find({ memberId: member.id }))
+    .filter((o) => o.status === 'active' && o.date >= today && o.date <= shiftDate(today, 6))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (changes.length > 0) {
+    lines.push('', '**Your changes this week** (your trainer\'s plan is unchanged):');
+    for (const o of changes) lines.push(`- ${dayName(o.dayOfWeek)} ${o.date}: ${isRestOverride(o) ? 'rest day' : o.title}`);
   }
   lines.push('', 'Want something different? Tell me, e.g. "make Tuesday legs only" or "4 exercises per muscle, 10 reps".');
   return lines.join('\n');

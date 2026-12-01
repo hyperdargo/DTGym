@@ -22,8 +22,12 @@ export type Playback =
   | { kind: 'youtube-embed'; youtubePlaylistId: string; notice: string };
 export interface MusicOffer { offer: boolean; playlist?: MusicPlaylist; remembered?: boolean }
 export interface Video { id: string; youtubeId: string; title: string; description: string; channelTitle: string; status: string; thumbnailUrl: string }
+/** One date in a coach schedule change (rest day, shift, move or swap). `was` null = it was a rest day. */
+export interface ScheduleChange { date: string; dayName: string; rest: boolean; title: string; was: string | null }
+
 export type ChatAction =
   | { type: 'day_override'; overrideId: string; date: string; dayName: string; title: string }
+  | { type: 'schedule_change'; status: 'proposed' | 'applied' | 'undone'; overrideIds: string[]; changes: ScheduleChange[]; sick: boolean }
   | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] }
   | { type: 'weekly_plan'; name: string; schedule: PlanDay[]; replacesTrainerPlan: boolean }
   | { type: 'log_workout'; date: string; dayName: string; title: string; minutes: number | null; cardioMinutes?: number | null; replace?: boolean; exercises: { exerciseId: string; name: string; sets: number; reps: number; weightKg: number }[] };

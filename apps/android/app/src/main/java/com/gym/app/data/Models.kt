@@ -25,7 +25,16 @@ data class TodayWorkout(val dayName: String, val planName: String?, val title: S
 data class DoneWorkout(val title: String, val sets: Int, val kcal: Int, val exercises: List<String>)
 
 /** A coach stream event. [dayOverride] is set when the coach proposed a one-day workout swap. */
-data class CoachEvent(val type: String, val text: String?, val threadId: String?, val error: String?, val dayOverride: DayOverrideOffer? = null, val weeklyPlan: WeeklyPlanOffer? = null, val logWorkout: LogWorkoutOffer? = null)
+data class CoachEvent(val type: String, val text: String?, val threadId: String?, val error: String?, val dayOverride: DayOverrideOffer? = null, val weeklyPlan: WeeklyPlanOffer? = null, val logWorkout: LogWorkoutOffer? = null, val schedule: ScheduleChangeOffer? = null)
+
+/** One date in a coach schedule change. [was] null means it was a rest day. */
+data class ScheduleChangeDay(val date: String, val dayName: String, val rest: Boolean, val title: String, val was: String?)
+
+/**
+ * A rest/sick day, shift, move or swap the coach proposed. [status] is "proposed" (Apply / No thanks),
+ * "applied" (a "yes" in chat already applied it: show Undo) or "undone".
+ */
+data class ScheduleChangeOffer(val ids: List<String>, val status: String, val sick: Boolean, val changes: List<ScheduleChangeDay>)
 
 data class DayOverrideOffer(val id: String, val dayName: String, val title: String)
 
@@ -110,7 +119,7 @@ object Parse {
     fun coachEvent(json: String): CoachEvent {
         val o = JSONObject(json)
         val action = o.optJSONObject("action")
-        return CoachEvent(o.optString("type"), o.optStringOrNull("text"), o.optStringOrNull("threadId"), o.optStringOrNull("error"), dayOverride(action), weeklyPlan(action), logWorkout(action))
+        return CoachEvent(o.optString("type"), o.optStringOrNull("text"), o.optStringOrNull("threadId"), o.optStringOrNull("error"), dayOverride(action), weeklyPlan(action), logWorkout(action), scheduleChange(action))
     }
 
     private fun instant(o: JSONObject?, key: String): java.time.Instant? =
@@ -166,6 +175,16 @@ object Parse {
     fun dayOverride(action: JSONObject?): DayOverrideOffer? =
         action?.takeIf { it.optString("type") == "day_override" }?.let { DayOverrideOffer(it.getString("overrideId"), it.optString("dayName"), it.optString("title")) }
 
+    fun scheduleChange(action: JSONObject?): ScheduleChangeOffer? {
+        val a = action?.takeIf { it.optString("type") == "schedule_change" } ?: return null
+        val ids = a.optJSONArray("overrideIds")?.let { arr -> (0 until arr.length()).map { arr.getString(it) } }.orEmpty()
+        if (ids.isEmpty()) return null
+        val changes = a.optJSONArray("changes")?.mapObjects {
+            ScheduleChangeDay(it.getString("date"), it.optString("dayName"), it.optBoolean("rest"), it.optString("title"), it.optStringOrNull("was"))
+        }.orEmpty()
+        return ScheduleChangeOffer(ids, a.optString("status", "proposed"), a.optBoolean("sick"), changes)
+    }
+
     fun weeklyPlan(action: JSONObject?): WeeklyPlanOffer? {
         val a = action?.takeIf { it.optString("type") == "weekly_plan" } ?: return null
         return WeeklyPlanOffer(a.optString("name", "My weekly routine"), a.getJSONArray("schedule").mapObjects(::planDay), a.optBoolean("replacesTrainerPlan"))
@@ -220,7 +239,7 @@ object Parse {
 
     fun chatMessage(o: JSONObject): ChatHistoryMessage {
         val action = o.optJSONObject("meta")?.optJSONObject("action")
-        return ChatHistoryMessage(o.optString("role") == "user", o.optString("content"), dayOverride(action), weeklyPlan(action), logWorkout(action))
+        return ChatHistoryMessage(o.optString("role") == "user", o.optString("content"), dayOverride(action), weeklyPlan(action), logWorkout(action), scheduleChange(action))
     }
 
     fun week(o: JSONObject) = WeekView(
@@ -324,7 +343,7 @@ data class BodySummary(
     val bmiValue: Double? = null, val bmiCategory: String? = null, val heightCm: Double? = null, val bmiNote: String = "",
 )
 
-data class ChatHistoryMessage(val fromMember: Boolean, val text: String, val dayOverride: DayOverrideOffer?, val weeklyPlan: WeeklyPlanOffer?, val logWorkout: LogWorkoutOffer? = null)
+data class ChatHistoryMessage(val fromMember: Boolean, val text: String, val dayOverride: DayOverrideOffer?, val weeklyPlan: WeeklyPlanOffer?, val logWorkout: LogWorkoutOffer? = null, val schedule: ScheduleChangeOffer? = null)
 
 data class LoggedExerciseDraft(val exerciseId: String, val name: String, val sets: Int, val reps: Int, val weightKg: Double)
 data class LogWorkoutOffer(val date: String, val dayName: String, val title: String, val minutes: Int?, val exercises: List<LoggedExerciseDraft>, val cardioMinutes: Int? = null, val replace: Boolean = false)

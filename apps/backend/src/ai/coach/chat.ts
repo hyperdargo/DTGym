@@ -15,6 +15,10 @@ import { findPart } from '../../wellness/muscle-parts.js';
 import { proposeBodyAdjustment } from '../../wellness/body-stats.js';
 import { DIET_REFERRAL } from './safety.js';
 import { parseListedExercises, parseLogRequest, proposeLog, reviseProposal, type LogProposal } from '../../wellness/log-workout.js';
+import {
+  applyBatch, changesFor, describeChanges, describeScheduleProposal, dismissBatch, isApproval, isUndo, lastAppliedBatch,
+  parseScheduleRequest, pendingProposals, proposeScheduleChange, type ScheduleChange,
+} from '../../wellness/schedule-change.js';
 
 export interface ChatReply {
   readonly threadId: string | null;
@@ -31,7 +35,14 @@ export type ChatAction =
   | { readonly type: 'day_override'; readonly overrideId: string; readonly date: string; readonly dayName: string; readonly title: string }
   | { readonly type: 'part_videos'; readonly part: { readonly key: string; readonly label: string }; readonly videos: readonly { readonly youtubeId: string; readonly title: string; readonly source: string }[] }
   | { readonly type: 'weekly_plan'; readonly name: string; readonly schedule: readonly PlanDay[]; readonly replacesTrainerPlan: boolean }
-  | ({ readonly type: 'log_workout' } & LogProposal);
+  | ({ readonly type: 'log_workout' } & LogProposal)
+  | {
+      readonly type: 'schedule_change';
+      readonly status: 'proposed' | 'applied' | 'undone';
+      readonly overrideIds: readonly string[];
+      readonly changes: readonly ScheduleChange[];
+      readonly sick: boolean;
+    };
 
 export async function listThreads(ctx: AppContext, member: User): Promise<ChatThread[]> {
   return (await ctx.store.chatThreads.find({ memberId: member.id })).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
@@ -83,20 +94,74 @@ async function history(ctx: AppContext, thread: ChatThread | null) {
   return messages.map((m) => ({ role: m.role, content: m.content }));
 }
 
-/** Handles deterministic intents locally; returns null when the AI should answer. */
-/** The most recent "save this workout" proposal in the thread, if the coach's last reply made one. */
-async function lastLogProposal(ctx: AppContext, thread: ChatThread | null): Promise<LogProposal | null> {
+/** The action on the coach's last reply in the thread (null without history or when it had none). */
+async function lastAction(ctx: AppContext, thread: ChatThread | null): Promise<ChatAction | null> {
   if (!thread) return null;
   const messages = (await ctx.store.chatMessages.find({ threadId: thread.id })).sort((a, b) => b.at.getTime() - a.at.getTime());
   const lastReply = messages.find((m) => m.role === 'assistant');
-  const action = (lastReply?.meta as { action?: { type?: string } | null } | undefined)?.action;
-  return action?.type === 'log_workout' ? (action as unknown as LogProposal) : null;
+  return ((lastReply?.meta as { action?: ChatAction | null } | undefined)?.action) ?? null;
 }
 
-async function localAnswer(ctx: AppContext, member: User, message: string, lastProposal: LogProposal | null = null): Promise<Omit<ChatReply, 'threadId'> | null> {
+type LocalReply = Omit<ChatReply, 'threadId'>;
+
+/** A clear "yes / I approve / do it" right after the coach proposed a schedule or day change applies it. */
+async function approvePending(ctx: AppContext, member: User, message: string, previous: ChatAction | null): Promise<LocalReply | null> {
+  if (!isApproval(message)) return null;
+  if (previous && previous.type !== 'schedule_change' && previous.type !== 'day_override') return null;
+  const pending = await pendingProposals(ctx, member.id);
+  if (pending.length === 0) return null;
+  const applied = await applyBatch(ctx, member, pending.map((o) => o.id));
+  const today = localDateIn(ctx.now(), await memberTimezone(ctx, member.gymId));
+  const changes = await changesFor(ctx, member.id, applied);
+  const sick = previous?.type === 'schedule_change' && previous.sick;
+  const content = `Done. Your schedule is updated:\n\n${describeChanges(changes, today).join('\n')}\n\n` +
+    `Your trainer's plan is unchanged. Tap **Undo** or say "undo" to switch back.${sick ? ' Feel better soon.' : ''}`;
+  return { content, intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null,
+    action: { type: 'schedule_change', status: 'applied', overrideIds: applied.map((o) => o.id), changes, sick } };
+}
+
+/** "undo" puts the last applied coach change back to the trainer's plan. */
+async function undoLast(ctx: AppContext, member: User, message: string, previous: ChatAction | null): Promise<LocalReply | null> {
+  if (!isUndo(message)) return null;
+  const today = localDateIn(ctx.now(), await memberTimezone(ctx, member.gymId));
+  const ids = previous?.type === 'schedule_change' && previous.status === 'applied'
+    ? previous.overrideIds
+    : (await lastAppliedBatch(ctx, member.id, today)).map((o) => o.id);
+  if (ids.length === 0) return { content: "There's no schedule change to undo.", intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null };
+  const undone = await dismissBatch(ctx, member, ids);
+  const changes = await changesFor(ctx, member.id, undone);
+  return { content: "Undone. Those days are back to your trainer's plan.", intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null,
+    action: { type: 'schedule_change', status: 'undone', overrideIds: ids, changes, sick: false } };
+}
+
+async function scheduleAnswer(ctx: AppContext, member: User, message: string): Promise<LocalReply | null> {
+  const request = parseScheduleRequest(message);
+  if (!request) return null;
+  try {
+    const proposal = await proposeScheduleChange(ctx, member, request, message);
+    const content = describeScheduleProposal(proposal);
+    const action: ChatAction | null = proposal.overrides.length > 0
+      ? { type: 'schedule_change', status: 'proposed', overrideIds: proposal.overrides.map((o) => o.id), changes: proposal.plan.changes, sick: proposal.sick }
+      : null;
+    return { content, intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null, action };
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    return { content: error.message, intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null };
+  }
+}
+
+/** Handles deterministic intents locally; returns null when the AI should answer. */
+async function localAnswer(ctx: AppContext, member: User, message: string, previous: ChatAction | null = null): Promise<LocalReply | null> {
+  const lastProposal = previous?.type === 'log_workout' ? (previous as unknown as LogProposal) : null;
+  const confirmed = (await approvePending(ctx, member, message, previous)) ?? (await undoLast(ctx, member, message, previous));
+  if (confirmed) return confirmed;
   const intent = classifyIntent(message);
   if (intent === 'pain') return { content: PAIN_RESPONSE, intent, source: 'safety', exerciseRefs: [], model: null };
   if (intent === 'diet_safety') return { content: DIET_REFERRAL, intent, source: 'safety', exerciseRefs: [], model: null };
+  if (intent === 'schedule_change') {
+    const reply = await scheduleAnswer(ctx, member, message);
+    if (reply) return reply;
+  }
   // "bench press is 5 and the others are 20 kg" right after a proposal: revise it, keep the Save button.
   if (lastProposal && !(intent === 'log_workout' && parseListedExercises(message, await ctx.store.exercises.find()).length > 0)) {
     const revised = reviseProposal(lastProposal, message);
@@ -182,9 +247,9 @@ async function localAnswer(ctx: AppContext, member: User, message: string, lastP
 export async function sendMessage(ctx: AppContext, member: User, threadId: string | null, message: string): Promise<ChatReply> {
   const thread = await ensureThread(ctx, member, threadId, message);
   const past = await history(ctx, thread);
-  const lastProposal = await lastLogProposal(ctx, thread);
+  const previous = await lastAction(ctx, thread);
   await persist(ctx, member, thread, 'user', message);
-  const local = await localAnswer(ctx, member, message, lastProposal);
+  const local = await localAnswer(ctx, member, message, previous);
   if (local) {
     await persist(ctx, member, thread, 'assistant', local.content, { intent: local.intent, source: local.source, action: local.action ?? null });
     return { ...local, threadId: thread?.id ?? null };
@@ -210,9 +275,9 @@ export type StreamEvent =
 export async function* streamMessage(ctx: AppContext, member: User, threadId: string | null, message: string): AsyncGenerator<StreamEvent> {
   const thread = await ensureThread(ctx, member, threadId, message);
   const past = await history(ctx, thread);
-  const lastProposal = await lastLogProposal(ctx, thread);
+  const previous = await lastAction(ctx, thread);
   await persist(ctx, member, thread, 'user', message);
-  const local = await localAnswer(ctx, member, message, lastProposal);
+  const local = await localAnswer(ctx, member, message, previous);
   if (local) {
     yield { type: 'meta', threadId: thread?.id ?? null, intent: local.intent, source: local.source, action: local.action ?? null };
     yield { type: 'delta', text: local.content };

@@ -26,12 +26,20 @@ export async function buildCoachContext(ctx: AppContext, member: User, purpose: 
   }
 
   const today = await todaysWorkout(ctx, member.id, member.gymId);
+  const upcoming = (await ctx.store.dayOverrides.find({ memberId: member.id }))
+    .filter((o) => o.status === 'active' && o.date >= today.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
   context.today = {
+    date: today.date,
     day: today.dayName,
     workout: today.day
       ? { title: today.day.title, focus: today.day.focus, exercises: today.day.exercises.map((e) => ({ name: nameOf(e.exerciseId), sets: e.sets, reps: e.reps, targetKg: e.targetWeightKg })) }
       : 'rest day or no assigned plan',
   };
+  // Dated changes the member confirmed (rest days, shifts, swaps). These win over weeklySchedule on those dates.
+  if (upcoming.length > 0) {
+    context.memberScheduleChanges = upcoming.map((o) => ({ date: o.date, day: o.dayOfWeek, workout: o.exercises.length === 0 && o.focus === 'rest' ? 'rest day' : o.title }));
+  }
 
   const plan = await activePlan(ctx, member.id);
   if (plan && consent.useTrainerNotes && plan.trainerNotes) context.trainerInstructions = plan.trainerNotes;
