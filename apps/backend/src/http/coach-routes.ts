@@ -5,6 +5,7 @@ import { isStaff, loadAccessibleMember } from '../core/access.js';
 import type { AppContext } from '../core/context.js';
 import { SUGGESTED_QUESTIONS } from '../ai/coach/coach.js';
 import { deleteAllChats, deleteThread, listThreads, sendMessage, streamMessage, threadMessages } from '../ai/coach/chat.js';
+import { invokerFor } from '../ai/agent/agent.js';
 import { generateMotivation } from '../ai/coach/motivation.js';
 import { buildProgress } from '../ai/coach/progress.js';
 import { decideRecommendation, generateRecommendations, proposeAlternative } from '../ai/coach/recommendations.js';
@@ -15,13 +16,13 @@ import type { User } from '../store/types.js';
 const ok = <T>(data: T) => ({ success: true, data });
 
 export const AI_PRIVACY_NOTICE = {
-  version: '2026-11-28',
+  version: '2026-12-01',
   text: [
     'The AI coach runs on our servers and sends requests to an external AI provider.',
     'We only send the minimum needed for each request, and never your name, email or account ids.',
     'Workout history, profile details (goals, experience, equipment), body stats (age, height, weight trend, goal) and trainer notes are only shared if you turn them on below.',
     'You can switch the AI coach off, disable chat history, or delete your conversations at any time.',
-    'AI suggestions never change your plan automatically — you or your trainer must approve them.',
+    'The coach can make changes in the app for you (like a rest day or logging water), but only after you tap Apply or say yes, unless you turn on auto-apply for small changes. Every change is listed in your coach log and can be undone where possible. It never changes your trainer\'s plan for you.',
   ],
 };
 
@@ -36,22 +37,24 @@ const motivationSchema = z.object({
 export const adminAiSettingsSchema = z.object({ aiEnabled: z.boolean().optional(), motivation: motivationSchema.optional() });
 
 type ConsentPatch = Partial<Record<'useWorkoutData' | 'useProfile' | 'useTrainerNotes' | 'useBodyStats', boolean>>;
-interface SettingsPatch { aiEnabled?: boolean; chatHistoryEnabled?: boolean; consent?: ConsentPatch; acceptNotice?: boolean; motivation?: z.infer<typeof motivationSchema> }
+interface SettingsPatch { aiEnabled?: boolean; chatHistoryEnabled?: boolean; agentAutoApply?: boolean; consent?: ConsentPatch; acceptNotice?: boolean; motivation?: z.infer<typeof motivationSchema> }
 
 export function mergeAiSettings(s: User['aiSettings'], body: SettingsPatch, now: Date): User['aiSettings'] {
   return {
     aiEnabled: body.aiEnabled ?? s.aiEnabled,
     chatHistoryEnabled: body.chatHistoryEnabled ?? s.chatHistoryEnabled,
+    agentAutoApply: body.agentAutoApply ?? s.agentAutoApply ?? false,
     consent: { ...s.consent, ...body.consent, acceptedNoticeAt: body.acceptNotice ? now.toISOString() : s.consent.acceptedNoticeAt },
     motivation: { ...s.motivation, ...body.motivation, notifications: { ...s.motivation.notifications, ...body.motivation?.notifications } },
   };
 }
 
-const privacyView = (s: User['aiSettings']) => ({ consent: s.consent, chatHistoryEnabled: s.chatHistoryEnabled, managedByGym: true });
+const privacyView = (s: User['aiSettings']) => ({ consent: s.consent, chatHistoryEnabled: s.chatHistoryEnabled, agentAutoApply: s.agentAutoApply ?? false, managedByGym: true });
 
 const settingsSchema = z.object({
   aiEnabled: z.boolean().optional(),
   chatHistoryEnabled: z.boolean().optional(),
+  agentAutoApply: z.boolean().optional(),
   consent: z.object({ useWorkoutData: z.boolean(), useProfile: z.boolean(), useTrainerNotes: z.boolean(), useBodyStats: z.boolean() }).partial().optional(),
   acceptNotice: z.boolean().optional(),
   motivation: motivationSchema.optional(),
@@ -91,13 +94,13 @@ export function registerCoachRoutes(app: FastifyInstance, ctx: AppContext): void
   app.post('/api/coach/chat', async (req) => {
     const user = await me(req);
     const body = parse(chatSchema, req.body);
-    return ok(await sendMessage(ctx, user, body.threadId, body.message));
+    return ok(await sendMessage(ctx, user, body.threadId, body.message, invokerFor(app, req)));
   });
 
   app.post('/api/coach/chat/stream', async (req, reply) => {
     const user = await me(req);
     const body = parse(chatSchema, req.body);
-    const stream = streamMessage(ctx, user, body.threadId, body.message);
+    const stream = streamMessage(ctx, user, body.threadId, body.message, invokerFor(app, req));
     // Pull the first event before committing to SSE so validation/permission errors stay JSON.
     const first = await stream.next();
     reply.hijack();

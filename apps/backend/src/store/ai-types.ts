@@ -156,3 +156,32 @@ export interface MotivationMessage {
   readonly source: 'ai' | 'template';
   readonly at: Date;
 }
+
+/** A route call the coach makes for a user: same route, same auth, same checks as the app. */
+export interface HttpCall {
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  readonly url: string;
+  readonly payload?: unknown;
+}
+
+/**
+ * Audit record for every change the AI coach proposes or makes. Reads are not logged.
+ * `actorId` is the signed-in user the coach acted for; `subjectId` is the member whose data changed.
+ */
+export interface AgentAction {
+  readonly id: string;
+  readonly gymId: string;
+  readonly actorId: string;
+  readonly subjectId: string;
+  readonly threadId: string | null;
+  readonly tool: string;
+  readonly args: Readonly<Record<string, unknown>>;
+  readonly summary: string;
+  readonly effect: 'write' | 'destructive';
+  readonly status: 'proposed' | 'applied' | 'undone' | 'rejected' | 'failed' | 'expired';
+  readonly autoApplied: boolean;
+  readonly undo: HttpCall | null;
+  readonly error: string | null;
+  readonly createdAt: Date;
+  readonly decidedAt: Date | null;
+}

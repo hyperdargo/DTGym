@@ -51,6 +51,7 @@ export interface Store {
   readonly partVideos: Collection<W.PartVideo>;
   readonly foodLogs: Collection<W.FoodLog>;
   readonly posterOverrides: Collection<W.PosterOverride>;
+  readonly agentActions: Collection<A.AgentAction>;
 }
 
 export const STORE_KEYS: readonly (keyof Store)[] = [
@@ -58,4 +59,5 @@ export const STORE_KEYS: readonly (keyof Store)[] = [
   'aiRequests', 'aiCache', 'notifications', 'chatThreads', 'chatMessages', 'recommendations',
   'motivation', 'videos', 'ytPlaylists', 'quota', 'tracks', 'musicPlaylists', 'musicPrefs', 'downloads',
   'dayOverrides', 'waterLogs', 'wellnessPrefs', 'gymVisits', 'bodyLogs', 'partVideos', 'foodLogs', 'posterOverrides',
+  'agentActions',
 ];

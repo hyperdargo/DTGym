@@ -17,6 +17,7 @@ data class ChatLine(
     val log: com.gym.app.data.LogWorkoutOffer? = null,
     val offerState: String? = null,
     val schedule: com.gym.app.data.ScheduleChangeOffer? = null,
+    val agent: List<com.gym.app.data.AgentAction>? = null,
 )
 
 /**

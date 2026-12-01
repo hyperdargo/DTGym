@@ -6,6 +6,7 @@ import type { AppContext } from '../core/context.js';
 import { AppError } from '../lib/errors.js';
 import { MAX_TRACK_BYTES } from '../music/audio-files.js';
 import { registerAdminAiRoutes } from './admin-ai-routes.js';
+import { registerAgentRoutes } from './agent-routes.js';
 import { registerAccountRoutes } from './account-routes.js';
 import { registerRoutineRoutes } from './routine-routes.js';
 import { registerCoachRoutes } from './coach-routes.js';
@@ -47,5 +48,6 @@ export async function buildApp(ctx: AppContext, options: { logger?: boolean } = 
   registerMusicRoutes(app, ctx);
   registerPosterRoutes(app, ctx);
   registerWellnessRoutes(app, ctx);
+  registerAgentRoutes(app, ctx);
   return app;
 }

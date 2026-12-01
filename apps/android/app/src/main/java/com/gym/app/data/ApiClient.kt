@@ -182,6 +182,8 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
     /** Applies ("apply") or undoes ("dismiss") a multi-day schedule change as one. */
     suspend fun scheduleChange(ids: List<String>, op: String) { post("/api/coach/day-overrides/batch", JSONObject().put("ids", JSONArray(ids)).put("op", op)) }
     suspend fun dismissDayOverride(id: String) { post("/api/coach/day-overrides/$id/dismiss") }
+    /** Apply, reject ("No thanks") or undo one coach change; returns its new state. */
+    suspend fun agentAction(id: String, op: String): AgentAction = Parse.agentAction(post("/api/coach/actions/$id/$op") as JSONObject)
 
     suspend fun latestMotivation(): String? = (get("/api/coach/motivation/latest") as? JSONObject)?.optStringOrNull("text")
 

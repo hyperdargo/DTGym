@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gym.app.data.ApiClient
 import com.gym.app.data.DayOverrideOffer
+import com.gym.app.data.AgentAction
 import com.gym.app.data.ScheduleChangeOffer
 import com.gym.app.data.LogWorkoutOffer
 import com.gym.app.data.Parse
@@ -67,7 +68,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
             val id = api.latestThreadId() ?: return@runCatching
             val history = api.threadMessages(id)
             state.threadId = id
-            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan, m.logWorkout, schedule = m.schedule) }
+            state.chat = history.map { m -> ChatLine(m.fromMember, if (m.fromMember) m.text else Parse.plain(m.text), m.dayOverride, m.weeklyPlan, m.logWorkout, schedule = m.schedule, agent = m.agent) }
         }
         state.chatLoaded = true
     }
@@ -90,6 +91,7 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                             replaceLast { it.copy(offer = e.dayOverride, plan = e.weeklyPlan, log = e.logWorkout, schedule = e.schedule) }
                         }
                         "delta" -> replaceLast { it.copy(text = it.text + e.text.orEmpty()) }
+                        "done" -> e.agent?.let { items -> replaceLast { it.copy(agent = items) } }
                         "error" -> replaceLast { it.copy(text = e.error ?: "The AI coach is temporarily unavailable.") }
                     }
                 }
@@ -123,6 +125,19 @@ fun CoachScreen(api: ApiClient, state: AppState) {
             }
             val note = result.exceptionOrNull()?.let { "Couldn't update: ${it.message ?: "try again"}" }
             state.chat = state.chat.mapIndexed { i, l -> if (i == index) l.copy(schedule = next, offerState = note) else l }
+        }
+    }
+
+    /** Apply / No thanks / Undo for one coach change (index = chat line, item = which change). */
+    fun agentOp(index: Int, item: AgentAction, op: String) {
+        scope.launch {
+            val result = runCatching { api.agentAction(item.id, op) }
+            state.chat = state.chat.mapIndexed { i, l ->
+                if (i != index) l else l.copy(
+                    agent = l.agent?.map { a -> if (a.id == item.id) result.getOrDefault(a) else a },
+                    offerState = result.exceptionOrNull()?.let { "Couldn't update: ${it.message ?: "try again"}" },
+                )
+            }
         }
     }
 
@@ -177,6 +192,13 @@ fun CoachScreen(api: ApiClient, state: AppState) {
                                 "undone" -> Text("Back to your trainer's plan.", style = MaterialTheme.typography.bodySmall)
                                 else -> Text("Kept your current schedule.", style = MaterialTheme.typography.bodySmall)
                                 }
+                            }
+                        }
+                        line.agent?.let { items ->
+                            items.forEach { a ->
+                                // A "yes" or "undo" typed later already answered this proposal.
+                                val answeredLater = a.status == "proposed" && lines.drop(index + 1).any { l -> l.agent?.any { it.id == a.id && it.status != "proposed" } == true }
+                                AgentActionRow(a, answeredLater, onOp = { op -> agentOp(index, a, op) })
                             }
                         }
                         val log = line.log

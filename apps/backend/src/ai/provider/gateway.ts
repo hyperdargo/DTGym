@@ -3,7 +3,7 @@ import type { AppContext } from '../../core/context.js';
 import { newId } from '../../lib/crypto.js';
 import { AiUnavailableError, forbidden, tooMany } from '../../lib/errors.js';
 import type { AiProviderConfig, AiRequestLog } from '../../store/ai-types.js';
-import { ProviderError, type ChatMessageIn, type ChatResult } from './openai-client.js';
+import { ProviderError, type ChatMessageIn, type ChatResult, type ToolCall, type ToolSpec } from './openai-client.js';
 import { clientFor, getProviderForGym } from './provider-config.js';
 import { checkLimits } from './usage.js';
 
@@ -14,6 +14,8 @@ export interface CompletionRequest {
   readonly messages: readonly ChatMessageIn[];
   readonly maxTokens?: number;
   readonly cacheTtlSec?: number; // only for non-personal prompts
+  /** Coach agent tools. Requests with tools are never cached. */
+  readonly tools?: readonly ToolSpec[];
 }
 
 export interface CompletionResult {
@@ -22,6 +24,7 @@ export interface CompletionResult {
   readonly servedModel: string | null;
   readonly usedFallback: boolean;
   readonly cached: boolean;
+  readonly toolCalls?: readonly ToolCall[];
 }
 
 /** Whether AI may be used for this gym/member at all (admin toggles + member opt-out). */
@@ -59,7 +62,8 @@ export async function complete(ctx: AppContext, request: CompletionRequest): Pro
   const chain = modelChain(config);
   const base = { providerId: config.id, gymId: request.gymId, memberId: request.memberId, feature: request.feature };
 
-  if (request.cacheTtlSec) {
+  const cacheable = Boolean(request.cacheTtlSec) && !request.tools?.length;
+  if (cacheable) {
     const hit = await ctx.store.aiCache.get(cacheKey(config.activeModel, request.messages));
     if (hit && hit.expiresAt > ctx.now()) {
       await log(ctx, { ...base, requestedModel: config.activeModel, servedModel: hit.servedModel, ok: true, status: 200, latencyMs: 0, promptTokens: null, completionTokens: null, totalTokens: null, usedFallback: false, cached: true, error: null });
@@ -75,12 +79,12 @@ export async function complete(ctx: AppContext, request: CompletionRequest): Pro
     for (let attempt = 0; attempt <= config.maxRetries; attempt += 1) {
       const started = Date.now();
       try {
-        const result: ChatResult = await client.chat({ model, messages: request.messages, maxTokens });
+        const result: ChatResult = await client.chat({ model, messages: request.messages, maxTokens, ...(request.tools?.length ? { tools: request.tools } : {}) });
         await log(ctx, { ...base, requestedModel: model, servedModel: result.servedModel, ok: true, status: result.status, latencyMs: Date.now() - started, ...result.usage, usedFallback: index > 0, cached: false, error: null });
-        if (request.cacheTtlSec) {
+        if (cacheable && request.cacheTtlSec) {
           await ctx.store.aiCache.upsert({ id: cacheKey(config.activeModel, request.messages), text: result.text, servedModel: result.servedModel, expiresAt: new Date(ctx.now().getTime() + request.cacheTtlSec * 1000) });
         }
-        return { text: result.text, requestedModel: model, servedModel: result.servedModel, usedFallback: index > 0, cached: false };
+        return { text: result.text, requestedModel: model, servedModel: result.servedModel, usedFallback: index > 0, cached: false, ...(result.toolCalls ? { toolCalls: result.toolCalls } : {}) };
       } catch (error) {
         const status = error instanceof ProviderError ? error.status : null;
         await log(ctx, { ...base, requestedModel: model, servedModel: null, ok: false, status, latencyMs: Date.now() - started, promptTokens: null, completionTokens: null, totalTokens: null, usedFallback: index > 0, cached: false, error: errorText(error) });

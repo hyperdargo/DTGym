@@ -19,6 +19,9 @@ import {
   applyBatch, changesFor, describeChanges, describeScheduleProposal, dismissBatch, isApproval, isUndo, lastAppliedBatch,
   parseScheduleRequest, pendingProposals, proposeScheduleChange, type ScheduleChange,
 } from '../../wellness/schedule-change.js';
+import { actionView, applyAction, lastAppliedActions, pendingActions, undoAction, type ActionView } from '../agent/actions.js';
+import { runAgent } from '../agent/agent.js';
+import type { Invoke, ToolEnv } from '../agent/types.js';
 
 export interface ChatReply {
   readonly threadId: string | null;
@@ -42,7 +45,9 @@ export type ChatAction =
       readonly overrideIds: readonly string[];
       readonly changes: readonly ScheduleChange[];
       readonly sick: boolean;
-    };
+    }
+  /** Changes the AI agent proposed (or auto-applied) through its tools; each has Apply / Undo. */
+  | { readonly type: 'agent_actions'; readonly items: readonly ActionView[] };
 
 export async function listThreads(ctx: AppContext, member: User): Promise<ChatThread[]> {
   return (await ctx.store.chatThreads.find({ memberId: member.id })).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
@@ -127,7 +132,7 @@ async function undoLast(ctx: AppContext, member: User, message: string, previous
   const ids = previous?.type === 'schedule_change' && previous.status === 'applied'
     ? previous.overrideIds
     : (await lastAppliedBatch(ctx, member.id, today)).map((o) => o.id);
-  if (ids.length === 0) return { content: "There's no schedule change to undo.", intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null };
+  if (ids.length === 0) return null;
   const undone = await dismissBatch(ctx, member, ids);
   const changes = await changesFor(ctx, member.id, undone);
   return { content: "Undone. Those days are back to your trainer's plan.", intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null,
@@ -150,14 +155,67 @@ async function scheduleAnswer(ctx: AppContext, member: User, message: string): P
   }
 }
 
+const envFor = (ctx: AppContext, member: User, invoke: Invoke): ToolEnv => ({ ctx, actor: { id: member.id, gymId: member.gymId, role: member.role }, invoke });
+
+function agentReply(content: string, items: readonly ActionView[]): LocalReply {
+  return { content, intent: 'agent_action', source: 'recorded', exerciseRefs: [], model: null, action: { type: 'agent_actions', items } };
+}
+
+/** "yes" / "I approve" after the coach proposed tool actions: apply them, like tapping Apply. */
+async function approveAgent(ctx: AppContext, member: User, message: string, previous: ChatAction | null, invoke: Invoke | null): Promise<LocalReply | null> {
+  if (!invoke || !isApproval(message) || (previous && previous.type !== 'agent_actions')) return null;
+  const pending = await pendingActions(ctx, member.id);
+  if (pending.length === 0) return null;
+  const env = envFor(ctx, member, invoke);
+  const results = [];
+  for (const p of pending) results.push(await applyAction(env, p.id));
+  const done = results.filter((a) => a.status === 'applied').map((a) => `- ${a.summary}`);
+  const failed = results.filter((a) => a.status === 'failed').map((a) => `- ${a.summary}: ${a.error ?? 'failed'}`);
+  const content = [done.length ? `Done:\n\n${done.join('\n')}` : '', failed.length ? `Couldn't do:\n\n${failed.join('\n')}` : '',
+    done.length ? 'Tap **Undo** or say "undo" to reverse it.' : ''].filter(Boolean).join('\n\n');
+  return agentReply(content, results.map(actionView));
+}
+
+/** "undo" after the coach applied tool actions. */
+async function undoAgent(ctx: AppContext, member: User, message: string, previous: ChatAction | null, invoke: Invoke | null): Promise<LocalReply | null> {
+  if (!invoke || !isUndo(message)) return null;
+  const ids = previous?.type === 'agent_actions' ? previous.items.map((i) => i.id) : (await lastAppliedActions(ctx, member.id)).map((a) => a.id);
+  const current = (await Promise.all(ids.map((id) => ctx.store.agentActions.get(id)))).filter((a) => a?.status === 'applied' && a.undo);
+  if (current.length === 0) return null;
+  const env = envFor(ctx, member, invoke);
+  const results = [];
+  for (const a of current) {
+    try { results.push(await undoAction(env, a!.id)); } catch (error) { if (!(error instanceof AppError)) throw error; }
+  }
+  if (results.length === 0) return { content: "I couldn't undo that. It may have changed since.", intent: 'agent_action', source: 'recorded', exerciseRefs: [], model: null };
+  return agentReply(`Undone:\n\n${results.map((a) => `- ${a.summary}`).join('\n')}`, results.map(actionView));
+}
+
+/** Does a trainer's or admin's message name one of their members (or say "member" / "client")? */
+async function mentionsMember(ctx: AppContext, staff: User, message: string): Promise<boolean> {
+  const text = message.toLowerCase();
+  if (/\b(member|client|trainee)s?\b/.test(text)) return true;
+  const members = (await ctx.store.users.find({ gymId: staff.gymId, role: 'MEMBER' }))
+    .filter((m) => staff.role !== 'TRAINER' || m.trainerId === staff.id);
+  const words = new Set(text.split(/[^a-z]+/));
+  return members.some((m) => m.name.toLowerCase().split(/\s+/).some((part) => part.length >= 3 && words.has(part)));
+}
+
 /** Handles deterministic intents locally; returns null when the AI should answer. */
-async function localAnswer(ctx: AppContext, member: User, message: string, previous: ChatAction | null = null): Promise<LocalReply | null> {
+async function localAnswer(ctx: AppContext, member: User, message: string, previous: ChatAction | null = null, invoke: Invoke | null = null): Promise<LocalReply | null> {
   const lastProposal = previous?.type === 'log_workout' ? (previous as unknown as LogProposal) : null;
-  const confirmed = (await approvePending(ctx, member, message, previous)) ?? (await undoLast(ctx, member, message, previous));
+  const agentFirst = previous?.type === 'agent_actions';
+  const confirmed = (agentFirst ? await approveAgent(ctx, member, message, previous, invoke) ?? await undoAgent(ctx, member, message, previous, invoke) : null)
+    ?? (await approvePending(ctx, member, message, previous)) ?? (await undoLast(ctx, member, message, previous))
+    ?? (await approveAgent(ctx, member, message, previous, invoke)) ?? (await undoAgent(ctx, member, message, previous, invoke));
   if (confirmed) return confirmed;
+  if (isUndo(message)) return { content: "There's nothing to undo right now.", intent: 'schedule_change', source: 'recorded', exerciseRefs: [], model: null };
   const intent = classifyIntent(message);
   if (intent === 'pain') return { content: PAIN_RESPONSE, intent, source: 'safety', exerciseRefs: [], model: null };
   if (intent === 'diet_safety') return { content: DIET_REFERRAL, intent, source: 'safety', exerciseRefs: [], model: null };
+  // Staff asking about a member ("make Wednesday a rest day for Sam"): the shortcuts below would
+  // change the trainer's own data, so the agent (with its trainer tools) answers instead.
+  if (invoke && member.role !== 'MEMBER' && await mentionsMember(ctx, member, message)) return null;
   if (intent === 'schedule_change') {
     const reply = await scheduleAnswer(ctx, member, message);
     if (reply) return reply;
@@ -244,16 +302,29 @@ async function localAnswer(ctx: AppContext, member: User, message: string, previ
   return null;
 }
 
-export async function sendMessage(ctx: AppContext, member: User, threadId: string | null, message: string): Promise<ChatReply> {
+/** The AI answer when an app route invoker is available: the tool-using agent. */
+async function agentAnswer(ctx: AppContext, member: User, thread: ChatThread | null, past: readonly { role: 'user' | 'assistant'; content: string }[], message: string, invoke: Invoke): Promise<ChatReply> {
+  const res = await runAgent(ctx, member, invoke, thread?.id ?? null, message, await coachPrompt(ctx, member, past, message));
+  const action: ChatAction | null = res.actions.length > 0 ? { type: 'agent_actions', items: res.actions.map(actionView) } : null;
+  const reply: ChatReply = {
+    threadId: thread?.id ?? null, content: res.text, intent: action ? 'agent_action' : 'general', source: 'ai',
+    exerciseRefs: await exerciseRefs(ctx, res.text), model: res.model, action,
+  };
+  await persist(ctx, member, thread, 'assistant', res.text, { source: 'ai', model: reply.model, intent: reply.intent, action });
+  return reply;
+}
+
+export async function sendMessage(ctx: AppContext, member: User, threadId: string | null, message: string, invoke: Invoke | null = null): Promise<ChatReply> {
   const thread = await ensureThread(ctx, member, threadId, message);
   const past = await history(ctx, thread);
   const previous = await lastAction(ctx, thread);
   await persist(ctx, member, thread, 'user', message);
-  const local = await localAnswer(ctx, member, message, previous);
+  const local = await localAnswer(ctx, member, message, previous, invoke);
   if (local) {
     await persist(ctx, member, thread, 'assistant', local.content, { intent: local.intent, source: local.source, action: local.action ?? null });
     return { ...local, threadId: thread?.id ?? null };
   }
+  if (invoke) return agentAnswer(ctx, member, thread, past, message, invoke);
   const res = await complete(ctx, { gymId: member.gymId, memberId: member.id, feature: 'chat', messages: await coachPrompt(ctx, member, past, message) });
   const reply: ChatReply = {
     threadId: thread?.id ?? null,
@@ -272,17 +343,26 @@ export type StreamEvent =
   | { readonly type: 'delta'; readonly text: string }
   | { readonly type: 'done'; readonly reply: ChatReply };
 
-export async function* streamMessage(ctx: AppContext, member: User, threadId: string | null, message: string): AsyncGenerator<StreamEvent> {
+export async function* streamMessage(ctx: AppContext, member: User, threadId: string | null, message: string, invoke: Invoke | null = null): AsyncGenerator<StreamEvent> {
   const thread = await ensureThread(ctx, member, threadId, message);
   const past = await history(ctx, thread);
   const previous = await lastAction(ctx, thread);
   await persist(ctx, member, thread, 'user', message);
-  const local = await localAnswer(ctx, member, message, previous);
+  const local = await localAnswer(ctx, member, message, previous, invoke);
   if (local) {
     yield { type: 'meta', threadId: thread?.id ?? null, intent: local.intent, source: local.source, action: local.action ?? null };
     yield { type: 'delta', text: local.content };
     await persist(ctx, member, thread, 'assistant', local.content, { intent: local.intent, source: local.source, action: local.action ?? null });
     yield { type: 'done', reply: { ...local, threadId: thread?.id ?? null } };
+    return;
+  }
+  if (invoke) {
+    // Tool rounds aren't streamed; the finished answer arrives as one delta.
+    // Meta goes first so a provider failure still arrives as a stream error event.
+    yield { type: 'meta', threadId: thread?.id ?? null, intent: 'general', source: 'ai' };
+    const reply = await agentAnswer(ctx, member, thread, past, message, invoke);
+    yield { type: 'delta', text: reply.content };
+    yield { type: 'done', reply };
     return;
   }
   yield { type: 'meta', threadId: thread?.id ?? null, intent: 'general', source: 'ai' };

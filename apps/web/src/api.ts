@@ -25,7 +25,15 @@ export interface Video { id: string; youtubeId: string; title: string; descripti
 /** One date in a coach schedule change (rest day, shift, move or swap). `was` null = it was a rest day. */
 export interface ScheduleChange { date: string; dayName: string; rest: boolean; title: string; was: string | null }
 
+/** A change the coach made or proposed through its tools (one row of the coach log). */
+export interface AgentActionView {
+  id: string; tool: string; summary: string; effect: 'write' | 'destructive';
+  status: 'proposed' | 'applied' | 'undone' | 'rejected' | 'failed' | 'expired';
+  autoApplied: boolean; canUndo: boolean; error: string | null; createdAt: string; decidedAt: string | null; actorId: string; subjectId: string;
+}
+
 export type ChatAction =
+  | { type: 'agent_actions'; items: AgentActionView[] }
   | { type: 'day_override'; overrideId: string; date: string; dayName: string; title: string }
   | { type: 'schedule_change'; status: 'proposed' | 'applied' | 'undone'; overrideIds: string[]; changes: ScheduleChange[]; sick: boolean }
   | { type: 'part_videos'; part: { key: string; label: string }; videos: { youtubeId: string; title: string; source: string }[] }

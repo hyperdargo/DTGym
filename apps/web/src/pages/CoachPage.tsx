@@ -12,6 +12,10 @@ const SOURCE_LABEL: Record<string, string> = { recorded: 'From your plan', ai: '
 
 /** A schedule proposal the member already answered in chat ("yes" / "undo") shouldn't still offer Apply. */
 function answeredLater(action: ChatAction, later: readonly Msg[]): boolean {
+  if (action.type === 'agent_actions') {
+    const ids = new Set(action.items.filter((a) => a.status === 'proposed').map((a) => a.id));
+    return ids.size > 0 && later.some((m) => m.action?.type === 'agent_actions' && m.action.items.some((a) => ids.has(a.id) && a.status !== 'proposed'));
+  }
   if (action.type !== 'schedule_change' || action.status !== 'proposed') return false;
   return later.some((m) => m.action?.type === 'schedule_change' && m.action.status !== 'proposed' && m.action.overrideIds.some((id) => action.overrideIds.includes(id)));
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { AccountSettings } from '@gym/ui-core';
 import { api } from '../api';
+import { CoachActionLog } from '../components/AgentActions';
 import { useAsync } from '../components/useAsync';
 import { useSession, type AiSettings } from '../session';
 
 /** What members see: only their own privacy choices. AI coach behaviour is set by the gym. */
-interface Privacy { consent: AiSettings['consent']; chatHistoryEnabled: boolean }
-type Patch = { chatHistoryEnabled?: boolean; consent?: Partial<AiSettings['consent']>; acceptNotice?: boolean };
+interface Privacy { consent: AiSettings['consent']; chatHistoryEnabled: boolean; agentAutoApply?: boolean }
+type Patch = { chatHistoryEnabled?: boolean; agentAutoApply?: boolean; consent?: Partial<AiSettings['consent']>; acceptNotice?: boolean };
 
 export function ProfilePage() {
   const { me, logout, refresh } = useSession();
@@ -49,6 +50,7 @@ export function ProfilePage() {
             <button className="btn" onClick={deleteChats}>Delete all conversations</button>
             <p className="small muted">AI coach settings (on/off, motivation messages) are managed by your gym.</p>
           </section>
+          <CoachActionLog autoApply={s.agentAutoApply ?? false} onAutoApply={(on) => save({ agentAutoApply: on })} />
           <section className="card stack">
             <h2>Privacy &amp; consent</h2>
             <ul className="small notice-list">{(notice.data?.text ?? []).map((t) => <li key={t}>{t}</li>)}</ul>

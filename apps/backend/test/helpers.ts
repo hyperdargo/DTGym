@@ -1,4 +1,4 @@
-import type { AiClient, ChatRequest, ChatResult, ClientOptions, ListModelsResult } from '../src/ai/provider/openai-client.js';
+import type { AiClient, ChatRequest, ChatResult, ClientOptions, ListModelsResult, ToolCall } from '../src/ai/provider/openai-client.js';
 import { ProviderError } from '../src/ai/provider/openai-client.js';
 import { loadEnv } from '../src/config/env.js';
 import type { AppContext } from '../src/core/context.js';
@@ -13,10 +13,13 @@ export const TEST_KEY = 'sk-test-0123456789abcdef-SECRET';
 export interface FakeProvider {
   models: ListModelsResult;
   /** Per-model behaviour. Missing model → 404 model_not_found (like iAPI). */
-  behaviour: Record<string, 'ok' | 'down' | 'timeout' | ((req: ChatRequest) => string)>;
+  /** A function may return text, or text plus tool calls (the coach agent). */
+  behaviour: Record<string, 'ok' | 'down' | 'timeout' | ((req: ChatRequest) => string | FakeReply)>;
   calls: ChatRequest[];
   lastOptions: ClientOptions | null;
 }
+
+export interface FakeReply { text: string; toolCalls?: ToolCall[] }
 
 export function fakeProvider(): FakeProvider {
   return {
@@ -34,8 +37,9 @@ function fakeClient(fake: FakeProvider): AiClient {
     if (!b) throw new ProviderError('No active credentials for provider', 404, 'model_not_found', false);
     if (b === 'down') throw new ProviderError('Provider returned HTTP 502', 502, null, true);
     if (b === 'timeout') throw new ProviderError('Provider request timed out', null, 'timeout', true);
-    const text = typeof b === 'function' ? b(req) : `ok from ${req.model}`;
-    return { text, servedModel: `${req.model}-served`, usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 }, status: 200 };
+    const out = typeof b === 'function' ? b(req) : `ok from ${req.model}`;
+    const { text, toolCalls } = typeof out === 'string' ? { text: out, toolCalls: undefined } : out;
+    return { text, servedModel: `${req.model}-served`, usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 }, status: 200, ...(toolCalls?.length ? { toolCalls } : {}) };
   };
   return {
     async listModels() {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { YouTubeEmbed } from '@gym/ui-core';
 import { api, type ChatAction } from '../api';
+import { AgentActionsCard } from './AgentActions';
 import { WeeklyPlanAction } from './WeekRoutine';
 
 type Status = 'idle' | 'busy' | 'applied' | 'dismissed' | 'error';
@@ -122,5 +123,6 @@ export function ChatActionView({ action, answeredLater = false }: { readonly act
   if (action.type === 'weekly_plan') return <WeeklyPlanAction action={action} />;
   if (action.type === 'log_workout') return <LogWorkoutAction action={action} />;
   if (action.type === 'schedule_change') return <ScheduleChangeAction action={action} answeredLater={answeredLater} />;
+  if (action.type === 'agent_actions') return <AgentActionsCard items={action.items} answeredLater={answeredLater} />;
   return <PartVideosAction action={action} />;
 }

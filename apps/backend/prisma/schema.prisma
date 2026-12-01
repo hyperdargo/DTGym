@@ -414,3 +414,25 @@ model PosterOverride {
 
   @@index([gymId])
 }
+
+// What the AI coach proposed or did for a user (audit log; reads are not logged).
+model AgentAction {
+  id          String    @id
+  gymId       String
+  actorId     String
+  subjectId   String
+  threadId    String?
+  tool        String
+  args        Json
+  summary     String
+  effect      String
+  status      String
+  autoApplied Boolean   @default(false)
+  undo        Json?
+  error       String?
+  createdAt   DateTime
+  decidedAt   DateTime?
+
+  @@index([actorId, createdAt])
+  @@index([subjectId, createdAt])
+}

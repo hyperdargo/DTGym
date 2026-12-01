@@ -32,6 +32,8 @@ export interface AiMemberSettings {
     readonly acceptedNoticeAt: string | null;
   };
   readonly chatHistoryEnabled: boolean;
+  /** Let the coach apply small, undoable changes (water, food, check-in) without asking. Absent = ask first. */
+  readonly agentAutoApply?: boolean;
   readonly motivation: {
     readonly frequency: Frequency;
     readonly personality: Personality;
