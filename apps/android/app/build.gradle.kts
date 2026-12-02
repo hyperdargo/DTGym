@@ -6,7 +6,17 @@ plugins {
 
 import java.util.Properties
 
-val apiBaseUrl: String = (project.findProperty("gymApiBaseUrl") as String?) ?: "http://10.0.2.2:4000"
+// Release builds talk to production only. 1.4.7 shipped with the emulator address because the URL was
+// a project-wide default, so it now lives per build type and release refuses anything but https.
+val releaseApiBaseUrl = "https://gyms.ankitgupta.com.np"
+val debugApiBaseUrl: String = (project.findProperty("gymDebugApiBaseUrl") as String?) ?: "http://10.0.2.2:4000"
+
+/** Fails the build when a release URL could only work on a developer machine. */
+fun requireProductionUrl(url: String) {
+    val bad = listOf("10.0.2.2", "10.0.3.2", "127.0.0.1", "localhost", "0.0.0.0")
+    require(url.startsWith("https://") && bad.none { url.contains(it) }) { "Release API URL must be public https, got: $url" }
+}
+requireProductionUrl(releaseApiBaseUrl)
 
 // Release signing comes from apps/android/keystore.properties (gitignored; keystore kept outside the
 // repo). Without it, assembleRelease produces an unsigned APK.
@@ -23,10 +33,8 @@ android {
         applicationId = "com.gym.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.4.7"
-        // Only the backend URL. No AI provider URL, key or server credential is ever compiled in.
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        versionCode = 16
+        versionName = "1.4.8"
     }
 
     signingConfigs {
@@ -41,10 +49,13 @@ android {
     }
 
     buildTypes {
+        // Only the backend URL. No AI provider URL, key or server credential is ever compiled in.
         debug {
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
             manifestPlaceholders["networkConfig"] = "@xml/network_security_debug"
         }
         release {
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             manifestPlaceholders["networkConfig"] = "@xml/network_security_release"
@@ -62,6 +73,15 @@ android {
     }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
+
+// After every release build, scan the APK itself for development addresses and plain http
+// (scripts/apk-url-check.mjs; publish-apk.sh runs the same check before uploading).
+val verifyReleaseApkUrls by tasks.registering(Exec::class) {
+    val apk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+    val script = rootProject.file("../../scripts/apk-url-check.mjs")
+    commandLine("node", script.absolutePath, apk.get().asFile.absolutePath, releaseApiBaseUrl)
+}
+tasks.matching { it.name == "assembleRelease" }.configureEach { finalizedBy(verifyReleaseApkUrls) }
 
 dependencies {
     implementation(libs.androidx.core.ktx)

@@ -65,7 +65,7 @@ private class WebViewRef {
 }
 
 /** YouTube refuses embeds that don't say which site they're on (error 153), so every load names the gym's site. */
-private val EMBED_ORIGIN: String = BuildConfig.API_BASE_URL.trimEnd('/').let { u -> Regex("^(https?://[^/]+)").find(u)?.value ?: "https://localhost" }
+private val EMBED_ORIGIN: String = BuildConfig.API_BASE_URL.trimEnd('/').let { u -> Regex("^(https?://[^/]+)").find(u)?.value ?: u }
 
 private val ID = Regex("^[A-Za-z0-9_-]{6,64}$")
 

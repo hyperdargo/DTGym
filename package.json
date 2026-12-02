@@ -7,6 +7,8 @@
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "probe:iapi": "node scripts/probe-iapi.mjs",
-    "scan:secrets": "node scripts/secret-scan.mjs"
+    "scan:secrets": "node scripts/secret-scan.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs",
+    "check:apk": "node scripts/apk-url-check.mjs apps/android/app/build/outputs/apk/release/app-release.apk"
   }
 }

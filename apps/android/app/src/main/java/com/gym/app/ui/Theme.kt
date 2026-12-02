@@ -2,6 +2,7 @@ package com.gym.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -46,5 +47,10 @@ fun GymTheme(content: @Composable () -> Unit) {
         titleMedium = base.titleMedium.copy(fontWeight = FontWeight.Bold),
         titleLarge = base.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
     )
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = type, content = content)
+    val colors = if (isSystemInDarkTheme()) Dark else Light
+    // Screens outside the Scaffold (sign-in, sign-up) need a Surface too, or their text falls back to
+    // black and disappears on the dark background.
+    MaterialTheme(colorScheme = colors, typography = type) {
+        Surface(color = colors.background, contentColor = colors.onBackground, content = content)
+    }
 }

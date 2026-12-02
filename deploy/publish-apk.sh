@@ -16,6 +16,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 apk="$root/apps/android/app/build/outputs/apk/release/app-release.apk"
 gradle="$root/apps/android/app/build.gradle.kts"
 [ -f "$apk" ] || { echo "Build the release APK first (assembleRelease)." >&2; exit 1; }
+# Never publish a build that talks to a development server (1.4.7 shipped with http://10.0.2.2:4000).
+node "$root/scripts/apk-url-check.mjs" "$apk" || { echo "Not published." >&2; exit 1; }
 
 code="$(grep -oE 'versionCode = [0-9]+' "$gradle" | grep -oE '[0-9]+')"
 name="$(grep -oE 'versionName = "[^"]+"' "$gradle" | cut -d'"' -f2)"
