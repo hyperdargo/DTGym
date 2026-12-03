@@ -3,22 +3,28 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Actor } from '../core/access.js';
 import type { AppContext } from '../core/context.js';
-import { unauthorized } from '../lib/errors.js';
+import { AppError, unauthorized } from '../lib/errors.js';
 import type { Role } from '../store/types.js';
 
-const TOKEN_TTL = '12h';
+/** Access tokens for clients that also hold a refresh token (see sessions.ts). */
+export const ACCESS_TTL_SECONDS = 60 * 60;
+/** Older apps (1.4.8 and before) sign in without a refresh token and keep the old lifetime. */
+const LEGACY_TTL = '12h';
 const claimsSchema = z.object({ sub: z.string(), gym: z.string(), role: z.enum(['SUPER_ADMIN', 'GYM_ADMIN', 'TRAINER', 'MEMBER']) });
 
 const keyOf = (ctx: AppContext) => new TextEncoder().encode(ctx.env.JWT_SECRET);
 
-export async function issueToken(ctx: AppContext, user: { id: string; gymId: string; role: Role }): Promise<string> {
+export async function issueToken(ctx: AppContext, user: { id: string; gymId: string; role: Role }, ttl: 'access' | 'legacy' = 'legacy'): Promise<string> {
   return new SignJWT({ gym: user.gymId, role: user.role })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(user.id)
     .setIssuedAt()
-    .setExpirationTime(TOKEN_TTL)
+    .setExpirationTime(ttl === 'access' ? `${ACCESS_TTL_SECONDS}s` : LEGACY_TTL)
     .sign(keyOf(ctx));
 }
+
+/** Clients clear the session and show sign-in on this code. */
+export const sessionExpired = () => new AppError(401, 'session_expired', 'Your session has expired. Please sign in again.');
 
 export async function actorFrom(ctx: AppContext, request: FastifyRequest): Promise<Actor> {
   const header = request.headers.authorization;
@@ -30,6 +36,6 @@ export async function actorFrom(ctx: AppContext, request: FastifyRequest): Promi
     if (!user) throw unauthorized();
     return { id: user.id, gymId: user.gymId, role: user.role };
   } catch {
-    throw unauthorized('Invalid or expired session');
+    throw sessionExpired();
   }
 }

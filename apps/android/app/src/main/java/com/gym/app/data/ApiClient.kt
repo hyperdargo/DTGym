@@ -2,12 +2,16 @@ package com.gym.app.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,26 +20,90 @@ import java.util.concurrent.TimeUnit
 
 class ApiException(val status: Int, message: String) : IOException(message)
 
+const val SESSION_EXPIRED_MESSAGE = "Your session has expired. Please sign in again."
+
 /**
  * Talks only to this gym's backend. All AI and YouTube Data API calls happen server-side, so this
  * client has no provider URL, model name or API key.
+ *
+ * Sessions: a short access token plus a refresh token. Every call goes through [execute]: on a 401
+ * it refreshes once (one refresh at a time, shared by calls that hit it together) and retries. If
+ * the refresh token is missing or refused, the session is cleared and [sessionExpired] turns true,
+ * so the app shows sign-in with a friendly note. A network error never signs anyone out.
  */
-class ApiClient(private val baseUrl: String, private val session: SessionStore, private val cacheDir: java.io.File? = null) {
+class ApiClient(
+    private val baseUrl: String,
+    private val session: TokenStore,
+    private val cacheDir: java.io.File? = null,
+    private val http: OkHttpClient = defaultHttp(),
+) {
     /** Last exercise list, so the library and posters open in a gym with no signal. */
     private val exerciseCache = OfflineCache(cacheDir?.let { java.io.File(it, "exercises.json") })
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS)
-        .build()
     private val jsonType = "application/json".toMediaType()
+    private val refreshLock = Any()
+    private val expired = MutableStateFlow(false)
+
+    /** True once the session ended on its own (expired or revoked); reset by signing in. */
+    val sessionExpired: StateFlow<Boolean> = expired.asStateFlow()
 
     val signedIn: Boolean get() = session.token != null
 
-    /** Also forgets saved offline copies: the next account may belong to another gym. */
+    /** Signs this device out on the server (best effort, in the background) and forgets the session. */
     fun signOut() {
+        val refresh = session.refreshToken
+        forget()
+        if (refresh != null) {
+            val req = Request.Builder().url(absolute("/api/auth/logout")).post(JSONObject().put("refreshToken", refresh).toString().toRequestBody(jsonType)).build()
+            http.newCall(req).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = Unit
+                override fun onResponse(call: okhttp3.Call, response: Response) = response.close()
+            })
+        }
+    }
+
+    /** Also forgets saved offline copies: the next account may belong to another gym. */
+    private fun forget() {
         session.clear()
         runCatching { cacheDir?.deleteRecursively() }
+    }
+
+    private fun saveSignIn(data: JSONObject) {
+        session.save(data.getString("token"), data.optStringOrNull("refreshToken"))
+        expired.value = false
+    }
+
+    /**
+     * Swaps the refresh token for new tokens. True = a usable token is stored (maybe by another
+     * call that got here first). False = refused. Throws on network/server trouble.
+     */
+    private fun renew(sentWith: String): Boolean = synchronized(refreshLock) { renewLocked(sentWith) }
+
+    private fun renewLocked(sentWith: String): Boolean {
+        val current = session.token
+        if (current != null && current != sentWith) return true
+        val refresh = session.refreshToken ?: return false
+        val req = Request.Builder().url(absolute("/api/auth/refresh"))
+            .post(JSONObject().put("refreshToken", refresh).toString().toRequestBody(jsonType)).build()
+        http.newCall(req).execute().use { res ->
+            if (res.code >= 500 || res.code == 429) throw ApiException(res.code, "Couldn't reach your gym's server. Try again in a moment.")
+            val data = runCatching { JSONObject(res.body?.string().orEmpty()) }.getOrNull()?.optJSONObject("data")
+            if (!res.isSuccessful || data == null || !data.has("token")) return false
+            session.save(data.getString("token"), data.optStringOrNull("refreshToken"))
+            return true
+        }
+    }
+
+    /** Runs a request (blocking; call on IO). A 401 means refresh-and-retry, then sign-in. */
+    private fun execute(path: String, build: (Request.Builder) -> Request.Builder): Response {
+        val sentWith = session.token
+        val res = http.newCall(build(request(path)).build()).execute()
+        if (res.code != 401 || sentWith == null || path.startsWith("/api/auth/")) return res
+        res.close()
+        if (renew(sentWith)) return http.newCall(build(request(path)).build()).execute()
+        forget()
+        expired.value = true
+        throw ApiException(401, SESSION_EXPIRED_MESSAGE)
     }
 
     fun absolute(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + path
@@ -46,8 +114,8 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
         return builder
     }
 
-    private suspend fun call(builder: Request.Builder): Any? = withContext(Dispatchers.IO) {
-        http.newCall(builder.build()).execute().use { res ->
+    private suspend fun call(path: String, build: (Request.Builder) -> Request.Builder): Any? = withContext(Dispatchers.IO) {
+        execute(path, build).use { res ->
             val body = runCatching { JSONObject(res.body?.string().orEmpty()) }.getOrNull()
             if (!res.isSuccessful || body?.optBoolean("success") != true) {
                 val message = body?.optString("error")?.takeIf { it.isNotBlank() } ?: "Request failed (${res.code})"
@@ -57,10 +125,11 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
         }
     }
 
-    suspend fun get(path: String): Any? = call(request(path).get())
-    suspend fun post(path: String, body: JSONObject = JSONObject()): Any? = call(request(path).post(body.toString().toRequestBody(jsonType)))
-    suspend fun delete(path: String): Any? = call(request(path).delete())
-    suspend fun patch(path: String, body: JSONObject): Any? = call(request(path).patch(body.toString().toRequestBody(jsonType)))
+    suspend fun get(path: String): Any? = call(path) { it.get() }
+    suspend fun post(path: String, body: JSONObject = JSONObject()): Any? = call(path) { it.post(body.toString().toRequestBody(jsonType)) }
+    suspend fun delete(path: String): Any? = call(path) { it.delete() }
+    suspend fun patch(path: String, body: JSONObject): Any? = call(path) { it.patch(body.toString().toRequestBody(jsonType)) }
+    private suspend fun put(path: String, body: JSONObject): Any? = call(path) { it.put(body.toString().toRequestBody(jsonType)) }
 
     /** The signed-in session token, only for handing to this gym's own admin page in a WebView. */
     val sessionToken: String? get() = session.token
@@ -71,20 +140,22 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
     suspend fun changeEmail(email: String, currentPassword: String) {
         post("/api/me/email", JSONObject().put("email", email).put("currentPassword", currentPassword))
     }
+    /** Other devices are signed out; this one gets a fresh session back. */
     suspend fun changePassword(currentPassword: String, newPassword: String) {
-        post("/api/me/password", JSONObject().put("currentPassword", currentPassword).put("newPassword", newPassword))
+        val data = post("/api/me/password", JSONObject().put("currentPassword", currentPassword).put("newPassword", newPassword).put("refresh", true)) as? JSONObject
+        if (data?.has("token") == true) saveSignIn(data)
     }
 
     suspend fun login(email: String, password: String) {
-        val data = post("/api/auth/login", JSONObject().put("email", email).put("password", password)) as JSONObject
-        session.save(data.getString("token"))
+        val data = post("/api/auth/login", JSONObject().put("email", email).put("password", password).put("refresh", true)) as JSONObject
+        saveSignIn(data)
     }
 
     /** Creates a member account on the gym server (no password recovery) and signs in. */
     suspend fun register(name: String, email: String, password: String) {
-        val body = JSONObject().put("name", name).put("email", email).put("password", password).put("acknowledgeNoRecovery", true)
+        val body = JSONObject().put("name", name).put("email", email).put("password", password).put("acknowledgeNoRecovery", true).put("refresh", true)
         val data = post("/api/auth/register", body) as JSONObject
-        session.save(data.getString("token"))
+        saveSignIn(data)
     }
 
     suspend fun today(): TodayWorkout = Parse.today(get("/api/workouts/today") as JSONObject)
@@ -97,7 +168,7 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
 
     /** Bytes of a file served by this gym's backend, sent with the session token (e.g. an uploaded poster). */
     suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
-        http.newCall(request(path).get().build()).execute().use { res ->
+        execute(path) { it.get() }.use { res ->
             if (!res.isSuccessful) throw ApiException(res.code, "Request failed (${res.code})")
             res.body?.bytes() ?: ByteArray(0)
         }
@@ -152,7 +223,7 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
 
     // ---- Body weight -------------------------------------------------------------------------
     suspend fun body(): BodySummary = Parse.body(get("/api/body") as JSONObject)
-    suspend fun setBodyTracking(on: Boolean): BodySummary = Parse.body(call(request("/api/body/consent").put(JSONObject().put("on", on).toString().toRequestBody(jsonType))) as JSONObject)
+    suspend fun setBodyTracking(on: Boolean): BodySummary = Parse.body(put("/api/body/consent", JSONObject().put("on", on)) as JSONObject)
     suspend fun setHeight(cm: Double): BodySummary = Parse.body(patch("/api/body/profile", JSONObject().put("heightCm", cm)) as JSONObject)
     suspend fun logDailyWeight(kg: Double): BodySummary = Parse.body(post("/api/body", JSONObject().put("weightKg", kg).put("tune", false)) as JSONObject)
 
@@ -161,7 +232,7 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
     suspend fun addFood(name: String, kcal: Int, meal: String, date: String): FoodDay =
         FoodParse.day(post("/api/food", JSONObject().put("name", name.trim()).put("kcal", kcal).put("meal", meal).put("date", date)) as JSONObject)
     suspend fun removeFood(id: String): FoodDay = FoodParse.day(delete("/api/food/$id") as JSONObject)
-    suspend fun setFoodLogging(on: Boolean): FoodDay = FoodParse.day(call(request("/api/food/consent").put(JSONObject().put("on", on).toString().toRequestBody(jsonType))) as JSONObject)
+    suspend fun setFoodLogging(on: Boolean): FoodDay = FoodParse.day(put("/api/food/consent", JSONObject().put("on", on)) as JSONObject)
 
     // ---- Coach history -----------------------------------------------------------------------
     suspend fun latestThreadId(): String? = (get("/api/coach/threads") as JSONArray).let { if (it.length() == 0) null else it.getJSONObject(0).getString("id") }
@@ -191,8 +262,7 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
     fun coachStream(message: String, threadId: String?): Flow<CoachEvent> = flow {
         val body = JSONObject().put("message", message)
         if (threadId != null) body.put("threadId", threadId)
-        val req = request("/api/coach/chat/stream").post(body.toString().toRequestBody(jsonType)).build()
-        http.newCall(req).execute().use { res ->
+        execute("/api/coach/chat/stream") { it.post(body.toString().toRequestBody(jsonType)) }.use { res ->
             if (!res.isSuccessful || !res.header("content-type").orEmpty().startsWith("text/event-stream")) {
                 val err = runCatching { JSONObject(res.body?.string().orEmpty()).optString("error") }.getOrNull()
                 throw ApiException(res.code, err?.takeIf { it.isNotBlank() } ?: "The AI coach is unavailable.")
@@ -208,3 +278,8 @@ class ApiClient(private val baseUrl: String, private val session: SessionStore, 
         }
     }.flowOn(Dispatchers.IO)
 }
+
+private fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(90, TimeUnit.SECONDS)
+    .build()

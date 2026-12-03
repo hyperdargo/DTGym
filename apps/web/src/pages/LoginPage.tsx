@@ -4,7 +4,7 @@ import { BRAND, DTGymLogo } from '@gym/ui-core';
 import { useSession } from '../session';
 
 export function LoginPage() {
-  const { login } = useSession();
+  const { login, notice } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +27,7 @@ export function LoginPage() {
     <div className="main" style={{ maxWidth: 380, margin: '10vh auto' }}>
       <Link to="/" aria-label="DTGym home" style={{ textDecoration: 'none', display: 'inline-block', marginBottom: 18 }}><DTGymLogo size={34} /></Link>
       <h1>Sign in</h1>
+      {notice && !error && <div className="notice" role="status" style={{ marginBottom: 12 }}>{notice}</div>}
       <form className="card stack" onSubmit={submit}>
         <label>Email<input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Password<input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>

@@ -3,6 +3,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { actorFrom } from '../auth/auth.js';
+import { revokeUserSessions, signInResponse } from '../auth/sessions.js';
 import type { AppContext } from '../core/context.js';
 import { publicUser } from '../core/users.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
@@ -41,10 +42,12 @@ export function registerAccountRoutes(app: FastifyInstance, ctx: AppContext): vo
 
   app.post('/api/me/password', limited, async (req) => {
     const user = await self(req);
-    const body = parse(z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(10, 'Use at least 10 characters.').max(200) }), req.body);
+    const body = parse(z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(10, 'Use at least 10 characters.').max(200), refresh: z.boolean().optional() }), req.body);
     await checkCurrent(body.currentPassword, user.passwordHash);
     if (body.currentPassword === body.newPassword) throw badRequest('Choose a password different from your current one.');
     await ctx.store.users.update(user.id, { passwordHash: await hashPassword(body.newPassword) });
-    return ok({ changed: true });
+    // Every other device is signed out; this one gets a fresh sign-in if it uses refresh tokens.
+    await revokeUserSessions(ctx, user.id);
+    return ok({ changed: true, ...(body.refresh === true ? await signInResponse(ctx, user, true) : {}) });
   });
 }

@@ -1,7 +1,8 @@
 import { withInfo } from '../wellness/exercise-library.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { actorFrom, issueToken } from '../auth/auth.js';
+import { actorFrom } from '../auth/auth.js';
+import { revokeUserSessions, signInResponse } from '../auth/sessions.js';
 import { assertSameGym, loadAccessibleMember, requireRole } from '../core/access.js';
 import type { AppContext } from '../core/context.js';
 import { activePlan, todaysWorkout } from '../core/schedule.js';
@@ -26,10 +27,10 @@ const planSchema = z.object({
 
 export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post('/api/auth/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
-    const body = parse(z.object({ email: z.string().email(), password: z.string().min(1) }), req.body);
+    const body = parse(z.object({ email: z.string().email(), password: z.string().min(1), refresh: z.boolean().optional() }), req.body);
     const user = await ctx.store.users.findOne({ email: body.email.toLowerCase() });
     if (!user || !(await verifyPassword(body.password, user.passwordHash))) throw unauthorized('Email or password is incorrect.');
-    return ok({ token: await issueToken(ctx, user), user: publicUser(user) });
+    return ok({ ...(await signInResponse(ctx, user, body.refresh === true)), user: publicUser(user) });
   });
 
   // Open signup (members only). There is no password recovery by design, so the member must
@@ -42,12 +43,13 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       email: z.string().trim().email().max(200),
       password: z.string().min(10, 'Use at least 10 characters.').max(200),
       acknowledgeNoRecovery: z.literal(true, { message: 'Please confirm you understand the password cannot be recovered.' }),
+      refresh: z.boolean().optional(),
     }), req.body);
     const gyms = (await ctx.store.gyms.find()).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     const gym = ctx.env.SIGNUP_GYM_ID ? gyms.find((g) => g.id === ctx.env.SIGNUP_GYM_ID) : gyms[0];
     if (!gym) throw badRequest('Sign-up is not available yet.');
     const user = await createUser(ctx, { gymId: gym.id, email: body.email, password: body.password, name: body.name, role: 'MEMBER' });
-    return ok({ token: await issueToken(ctx, user), user: publicUser(user) });
+    return ok({ ...(await signInResponse(ctx, user, body.refresh === true)), user: publicUser(user) });
   });
 
   // Gym admins can set a new password for a member or trainer in their gym (the only "recovery").
@@ -60,6 +62,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
     if (target.role === 'SUPER_ADMIN' || (target.role === 'GYM_ADMIN' && actor.role !== 'SUPER_ADMIN') || target.id === actor.id) throw forbidden('You can reset passwords for members and trainers only.');
     const body = parse(z.object({ password: z.string().min(10, 'Use at least 10 characters.').max(200) }), req.body);
     await ctx.store.users.update(target.id, { passwordHash: await hashPassword(body.password) });
+    await revokeUserSessions(ctx, target.id);
     return ok({ reset: true });
   });
 

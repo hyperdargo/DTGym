@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { SESSION_EXPIRED_MESSAGE } from '@gym/ui-core';
 import { api } from './api';
 
 export interface Me {
@@ -29,7 +30,11 @@ interface SessionApi {
   register(input: { name: string; email: string; password: string; acknowledgeNoRecovery: true }): Promise<void>;
   logout(): void;
   refresh(): Promise<void>;
+  /** Set when the session ended on its own; the sign-in page shows it. */
+  notice: string | null;
 }
+
+type SignIn = { token: string; refreshToken?: string; user: Me };
 
 /** Must match the admin dashboard's createApi token key. */
 export const ADMIN_TOKEN_KEY = 'gym.admin.session';
@@ -55,6 +60,13 @@ export const useSession = (): SessionApi => {
 export function SessionProvider({ children }: { readonly children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(Boolean(api.token()));
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Any call that finds the session gone (refresh refused) lands here: back to sign-in, kindly.
+  useEffect(() => api.onExpired(() => {
+    setMe(null);
+    setNotice(SESSION_EXPIRED_MESSAGE);
+  }), []);
 
   const refresh = async () => {
     try {
@@ -73,18 +85,22 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
   const value: SessionApi = {
     me,
     loading,
+    notice,
     async login(email, password) {
-      const res = await api.post<{ token: string; user: Me }>('/api/auth/login', { email, password });
-      api.setToken(res.token);
+      const res = await api.post<SignIn>('/api/auth/login', { email, password, refresh: true });
+      api.setSession(res);
+      setNotice(null);
       setMe(res.user);
     },
     async register(input) {
-      const res = await api.post<{ token: string; user: Me }>('/api/auth/register', input);
-      api.setToken(res.token);
+      const res = await api.post<SignIn>('/api/auth/register', { ...input, refresh: true });
+      api.setSession(res);
+      setNotice(null);
       setMe(res.user);
     },
     logout() {
-      api.setToken(null);
+      void api.logout();
+      setNotice(null);
       setMe(null);
     },
     refresh,

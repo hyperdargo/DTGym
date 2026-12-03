@@ -29,7 +29,7 @@ import com.gym.app.data.ApiClient
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(api: ApiClient, onSignedIn: () -> Unit) {
+fun LoginScreen(api: ApiClient, notice: String? = null, onSignedIn: () -> Unit) {
     var signingUp by remember { mutableStateOf(false) }
     if (signingUp) {
         SignupScreen(api, onSignedIn = onSignedIn, onBack = { signingUp = false })
@@ -46,6 +46,7 @@ fun LoginScreen(api: ApiClient, onSignedIn: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Text("Sign in to your gym", style = MaterialTheme.typography.headlineSmall)
+        if (notice != null && error == null) Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         OutlinedTextField(email, { email = it.trim() }, label = { Text("Email") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,

@@ -56,6 +56,22 @@ export interface User {
   readonly createdAt: Date;
 }
 
+/**
+ * One refresh token of a sign-in (a "family" is one device's chain of rotated tokens). Only the
+ * SHA-256 of the token is stored. `rotatedAt` = replaced by a newer token; `revokedAt` = signed out
+ * or the password was reset.
+ */
+export interface RefreshToken {
+  readonly id: string;
+  readonly userId: string;
+  readonly familyId: string;
+  readonly tokenHash: string;
+  readonly expiresAt: Date;
+  readonly createdAt: Date;
+  readonly rotatedAt: Date | null;
+  readonly revokedAt: Date | null;
+}
+
 export interface Exercise {
   readonly id: string;
   readonly gymId: string | null;

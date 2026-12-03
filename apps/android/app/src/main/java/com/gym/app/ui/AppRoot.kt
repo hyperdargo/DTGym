@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gym.app.GymApplication
 import com.gym.app.data.Me
+import com.gym.app.data.SESSION_EXPIRED_MESSAGE
 import com.gym.app.ui.screens.AdminScreen
 import com.gym.app.ui.screens.CoachScreen
 import com.gym.app.ui.screens.ExerciseDetailScreen
@@ -62,13 +64,21 @@ private val TABS = listOf(
 @Composable
 fun AppRoot(app: GymApplication) {
     var signedIn by remember { mutableStateOf(app.api.signedIn) }
-    UpdatePrompt(app.api.serverBaseUrl) // also before sign-in, so nobody is stuck on an old build
-    if (!signedIn) {
-        LoginScreen(app.api) { signedIn = true }
-        return
-    }
     // Survives tab switches: the open workout and the coach chat.
     val state = remember { AppState() }
+    // Any call that finds the session gone (refresh refused) ends up here: back to sign-in, kindly.
+    val expired by app.api.sessionExpired.collectAsState()
+    LaunchedEffect(expired) {
+        if (expired && signedIn) {
+            state.clearAll()
+            signedIn = false
+        }
+    }
+    UpdatePrompt(app.api.serverBaseUrl) // also before sign-in, so nobody is stuck on an old build
+    if (!signedIn) {
+        LoginScreen(app.api, notice = if (expired) SESSION_EXPIRED_MESSAGE else null) { signedIn = true }
+        return
+    }
     var me by remember { mutableStateOf<Me?>(null) }
     LaunchedEffect(Unit) { me = runCatching { app.api.me() }.getOrNull() }
     // Members see member tabs only; staff also get the admin dashboard.

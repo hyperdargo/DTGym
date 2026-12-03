@@ -1,4 +1,4 @@
-import { AccountSettings, DTGymLogo } from '@gym/ui-core';
+import { AccountSettings, DTGymLogo, SESSION_EXPIRED_MESSAGE } from '@gym/ui-core';
 import { StrictMode, useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
@@ -26,16 +26,19 @@ const NAV_GROUPS: { label: string; items: [string, string, boolean?][] }[] = [
   { label: 'You', items: [['/account', 'My account']] },
 ];
 
-function Login({ onLogin }: { onLogin: (me: Me) => void }) {
+function Login({ onLogin, notice }: { onLogin: (me: Me) => void; notice?: string | null }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const res = await api.post<{ token: string; user: Me }>('/api/auth/login', { email, password });
-      if (res.user.role === 'MEMBER') throw new Error('This dashboard is for gym staff.');
-      api.setToken(res.token);
+      const res = await api.post<{ token: string; refreshToken?: string; user: Me }>('/api/auth/login', { email, password, refresh: true });
+      if (res.user.role === 'MEMBER') {
+        void api.post('/api/auth/logout', { refreshToken: res.refreshToken }).catch(() => undefined);
+        throw new Error('This dashboard is for gym staff.');
+      }
+      api.setSession(res);
       onLogin(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
@@ -47,6 +50,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
       <form className="card stack" onSubmit={submit}>
         <label>Email<input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Password<input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+        {notice && !error && <div className="notice" role="status">{notice}</div>}
         {error && <div className="error" role="alert">{error}</div>}
         <button className="btn primary">Sign in</button>
       </form>
@@ -57,12 +61,17 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
 function AdminApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [checked, setChecked] = useState(!api.token());
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => api.onExpired(() => {
+    setMe(null);
+    setNotice(SESSION_EXPIRED_MESSAGE);
+  }), []);
   useEffect(() => {
     if (!api.token()) return;
     api.get<Me>('/api/me').then(setMe).catch(() => setMe(null)).finally(() => setChecked(true));
   }, []);
   if (!checked) return <div className="main muted">Loading…</div>;
-  if (!me) return <Login onLogin={setMe} />;
+  if (!me) return <Login notice={notice} onLogin={(u) => { setNotice(null); setMe(u); }} />;
   return (
     <div className="shell">
       <nav className="side" aria-label="Admin">

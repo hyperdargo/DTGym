@@ -436,3 +436,18 @@ model AgentAction {
   @@index([actorId, createdAt])
   @@index([subjectId, createdAt])
 }
+
+// Long-lived sign-ins: one row per refresh token, hashed (SHA-256). A family is one device's chain.
+model RefreshToken {
+  id        String    @id
+  userId    String
+  familyId  String
+  tokenHash String    @unique
+  expiresAt DateTime
+  createdAt DateTime
+  rotatedAt DateTime?
+  revokedAt DateTime?
+
+  @@index([userId])
+  @@index([familyId])
+}

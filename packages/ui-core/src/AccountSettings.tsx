@@ -48,7 +48,9 @@ export function AccountSettings({ api, user, onChanged }: { readonly api: Api; r
     e.preventDefault();
     if (newPw !== confirmPw) { void pwAct.run(async () => { throw new Error('The new passwords don’t match.'); }); return; }
     void pwAct.run(async () => {
-      await api.post('/api/me/password', { currentPassword: currentPw, newPassword: newPw });
+      // Other devices are signed out; this tab gets a fresh session back.
+      const res = await api.post<{ token?: string; refreshToken?: string }>('/api/me/password', { currentPassword: currentPw, newPassword: newPw, refresh: true });
+      if (res.token) api.setSession({ token: res.token, refreshToken: res.refreshToken });
       setCurrentPw(''); setNewPw(''); setConfirmPw('');
       return 'Password changed. Save it somewhere safe — it can’t be recovered.';
     });
